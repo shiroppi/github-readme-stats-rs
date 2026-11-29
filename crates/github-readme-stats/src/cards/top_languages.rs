@@ -17,6 +17,7 @@ use crate::svg::{
 
 const DEFAULT_CARD_WIDTH: f64 = 300.0;
 const MIN_CARD_WIDTH: f64 = 280.0;
+const CARD_MAX_WIDTH: f64 = 1000.0;
 const DEFAULT_LANG_COLOR: &str = "#858585";
 const CARD_PADDING: f64 = 25.0;
 const COMPACT_LAYOUT_BASE_HEIGHT: f64 = 90.0;
@@ -759,7 +760,7 @@ pub fn render_top_languages(
     } = trim_top_languages(top_langs, Some(langs_count), &options.hide);
 
     let mut width = match options.card_width {
-        Some(cw) if cw != 0.0 && !cw.is_nan() => cw.max(MIN_CARD_WIDTH),
+        Some(cw) if cw != 0.0 && !cw.is_nan() => cw.clamp(MIN_CARD_WIDTH, CARD_MAX_WIDTH),
         _ => DEFAULT_CARD_WIDTH,
     };
     let mut height = calculate_normal_layout_height(langs.len());
@@ -966,6 +967,26 @@ mod tests {
         )
         .unwrap();
         assert!(min_w.contains("width=\"280\""));
+
+        let at_max = render_top_languages(
+            &langs,
+            &TopLanguagesCardOptions {
+                card_width: Some(1000.0),
+                ..TopLanguagesCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(at_max.contains("width=\"1000\""));
+
+        let over_max = render_top_languages(
+            &langs,
+            &TopLanguagesCardOptions {
+                card_width: Some(5000.0),
+                ..TopLanguagesCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(over_max, at_max);
 
         for theme_name in theme_names() {
             let theme = find_theme(theme_name).unwrap();

@@ -16,6 +16,7 @@ use crate::fmt::{
 use crate::svg::{Card, FlexDirection, FlexLayoutArgs, flex_layout};
 
 const CARD_MIN_WIDTH: f64 = 287.0;
+const CARD_MAX_WIDTH: f64 = 1000.0;
 const CARD_DEFAULT_WIDTH: f64 = 287.0;
 const RANK_CARD_MIN_WIDTH: f64 = 420.0;
 const RANK_CARD_DEFAULT_WIDTH: f64 = 450.0;
@@ -425,12 +426,13 @@ fn compute_card_dimensions(
         0.0
     };
     let min_card_width = (if options.hide_rank {
-        clamp_value(Some(50.0 + text_width * 2.0), CARD_MIN_WIDTH, f64::INFINITY)
+        clamp_value(Some(50.0 + text_width * 2.0), CARD_MIN_WIDTH, CARD_MAX_WIDTH)
     } else if has_stat_items {
         RANK_CARD_MIN_WIDTH
     } else {
         RANK_ONLY_CARD_MIN_WIDTH
-    }) + icon_width;
+    } + icon_width)
+        .min(CARD_MAX_WIDTH);
 
     let default_card_width = (if options.hide_rank {
         CARD_DEFAULT_WIDTH
@@ -440,13 +442,11 @@ fn compute_card_dimensions(
         RANK_ONLY_CARD_DEFAULT_WIDTH
     }) + icon_width;
 
-    let mut width = match options.card_width {
+    let width = match options.card_width {
         Some(cw) if cw != 0.0 && !cw.is_nan() => cw,
         _ => default_card_width,
-    };
-    if width < min_card_width {
-        width = min_card_width;
     }
+    .clamp(min_card_width, CARD_MAX_WIDTH);
 
     CardDimensions {
         width,
@@ -791,6 +791,38 @@ mod tests {
         )
         .unwrap();
         assert!(custom_title_no_rank.contains("width=\"287\""));
+
+        let at_max = render_stats_card(
+            &sample_stats(),
+            &StatsCardOptions {
+                card_width: Some(1000.0),
+                ..StatsCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(at_max.contains("width=\"1000\""));
+
+        let over_max = render_stats_card(
+            &sample_stats(),
+            &StatsCardOptions {
+                card_width: Some(5000.0),
+                ..StatsCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(over_max, at_max);
+
+        let huge_title_no_rank = render_stats_card(
+            &sample_stats(),
+            &StatsCardOptions {
+                hide_rank: true,
+                show_icons: true,
+                custom_title: Some("W".repeat(500)),
+                ..StatsCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(huge_title_no_rank.contains("width=\"1000\""));
     }
 
     #[test]
