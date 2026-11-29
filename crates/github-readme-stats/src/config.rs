@@ -2,14 +2,17 @@
 //!
 //! Centralizes environment-backed configuration (`PAT_*`, `WHITELIST`,
 //! `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`,
-//! `ENABLE_STATUS_ENDPOINTS`, `NODE_ENV`) so library functions stay free of
-//! hidden global state.
+//! `ENABLE_STATUS_ENDPOINTS`, `WAKATIME_API_DOMAINS`, `NODE_ENV`) so library
+//! functions stay free of hidden global state.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::error::ACCESS_DENIED_SECONDARY_MESSAGE;
 use crate::fmt::parse_js_int;
+
+/// Default allowed `WakaTime` API domain when `WAKATIME_API_DOMAINS` is unset or empty.
+pub(crate) const DEFAULT_WAKATIME_API_DOMAIN: &str = "wakatime.com";
 
 /// Built-in blacklisted GitHub usernames when no `WHITELIST` is configured.
 pub const DEFAULT_BLACKLIST: &[&str] = &[
@@ -163,7 +166,7 @@ pub enum RuntimeMode {
 }
 
 /// Application configuration loaded once at startup or supplied in tests.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppConfig {
     /// Numbered PAT entries sorted or stored by name (`PAT_*`).
     pub pats: Vec<NamedPat>,
@@ -179,8 +182,26 @@ pub struct AppConfig {
     pub fetch_multi_page_stars: bool,
     /// Whether `ENABLE_STATUS_ENDPOINTS` is `"true"` (exposes `/api/status/*`).
     pub enable_status_endpoints: bool,
+    /// Allowed `WakaTime` API domains (`WAKATIME_API_DOMAINS`), defaulting to `["wakatime.com"]`.
+    pub wakatime_api_domains: Vec<String>,
     /// Runtime environment (`NODE_ENV`).
     pub runtime_mode: RuntimeMode,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            pats: Vec::new(),
+            whitelist: None,
+            gist_whitelist: None,
+            exclude_repositories: Vec::new(),
+            cache_seconds_override: None,
+            fetch_multi_page_stars: false,
+            enable_status_endpoints: false,
+            wakatime_api_domains: vec![DEFAULT_WAKATIME_API_DOMAIN.to_owned()],
+            runtime_mode: RuntimeMode::default(),
+        }
+    }
 }
 
 impl AppConfig {
@@ -207,6 +228,7 @@ impl AppConfig {
         let mut cache_seconds_override = None;
         let mut fetch_multi_page_stars = false;
         let mut enable_status_endpoints = false;
+        let mut wakatime_api_domains = vec![DEFAULT_WAKATIME_API_DOMAIN.to_owned()];
         let mut runtime_mode = RuntimeMode::Production;
 
         for (k, v) in vars {
@@ -235,6 +257,13 @@ impl AppConfig {
                 "ENABLE_STATUS_ENDPOINTS" => {
                     enable_status_endpoints = val == "true";
                 }
+                "WAKATIME_API_DOMAINS" => {
+                    wakatime_api_domains = if val.is_empty() {
+                        vec![DEFAULT_WAKATIME_API_DOMAIN.to_owned()]
+                    } else {
+                        val.split(',').map(ToOwned::to_owned).collect()
+                    };
+                }
                 "NODE_ENV" => {
                     runtime_mode = match val.as_str() {
                         "development" => RuntimeMode::Development,
@@ -262,6 +291,7 @@ impl AppConfig {
             cache_seconds_override,
             fetch_multi_page_stars,
             enable_status_endpoints,
+            wakatime_api_domains,
             runtime_mode,
         }
     }
@@ -708,6 +738,7 @@ mod tests {
             ("CACHE_SECONDS", "123px"),
             ("FETCH_MULTI_PAGE_STARS", "true"),
             ("ENABLE_STATUS_ENDPOINTS", "true"),
+            ("WAKATIME_API_DOMAINS", "wakatime.com,wakapi.dev"),
             ("NODE_ENV", "development"),
         ]);
 
@@ -728,6 +759,10 @@ mod tests {
         assert_eq!(cfg.cache_seconds_override, Some(123));
         assert!(cfg.fetch_multi_page_stars);
         assert!(cfg.enable_status_endpoints);
+        assert_eq!(
+            cfg.wakatime_api_domains,
+            vec!["wakatime.com".to_owned(), "wakapi.dev".to_owned()]
+        );
         assert_eq!(cfg.runtime_mode, RuntimeMode::Development);
         assert_eq!(cfg.animation_policy(), AnimationPolicy::IncludeKeyframes);
     }
@@ -749,5 +784,32 @@ mod tests {
 
         let enabled = AppConfig::from_env_iter([("ENABLE_STATUS_ENDPOINTS", "true")]);
         assert!(enabled.enable_status_endpoints);
+    }
+
+    #[test]
+    fn wakatime_api_domains_defaults_and_parses_csv_override() {
+        assert_eq!(
+            AppConfig::default().wakatime_api_domains,
+            vec!["wakatime.com".to_owned()]
+        );
+
+        let unset = AppConfig::from_env_iter(std::iter::empty::<(&str, &str)>());
+        assert_eq!(unset.wakatime_api_domains, vec!["wakatime.com".to_owned()]);
+
+        let empty = AppConfig::from_env_iter([("WAKATIME_API_DOMAINS", "")]);
+        assert_eq!(empty.wakatime_api_domains, vec!["wakatime.com".to_owned()]);
+
+        let custom = AppConfig::from_env_iter([(
+            "WAKATIME_API_DOMAINS",
+            "wakatime.com,wakapi.dev,waka.internal:8443",
+        )]);
+        assert_eq!(
+            custom.wakatime_api_domains,
+            vec![
+                "wakatime.com".to_owned(),
+                "wakapi.dev".to_owned(),
+                "waka.internal:8443".to_owned(),
+            ]
+        );
     }
 }
