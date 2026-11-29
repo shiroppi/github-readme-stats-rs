@@ -12,8 +12,8 @@ use axum::routing::get;
 use crate::config::AppConfig;
 use crate::fetchers::http::HttpClient;
 
-/// Upstream repository redirect URL configured in `vercel.json`.
-pub const ROOT_REDIRECT_URL: &str = "https://github.com/anuraghazra/github-readme-stats";
+/// Repository redirect URL configured in `vercel.json`.
+pub const ROOT_REDIRECT_URL: &str = "https://github.com/shiroppi/github-readme-stats-rs";
 
 /// Shared application state injected into every HTTP handler.
 #[derive(Clone)]
