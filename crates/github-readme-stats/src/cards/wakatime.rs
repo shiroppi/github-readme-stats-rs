@@ -14,7 +14,7 @@ use crate::svg::{
 
 const DEFAULT_CARD_WIDTH: f64 = 495.0;
 const MIN_CARD_WIDTH: f64 = 250.0;
-const CARD_MAX_WIDTH: f64 = 1000.0;
+const CARD_MAX_WIDTH: f64 = 2000.0;
 const COMPACT_LAYOUT_MIN_WIDTH: f64 = 400.0;
 const DEFAULT_LINE_HEIGHT: i64 = 25;
 const PROGRESSBAR_PADDING: f64 = 130.0;
@@ -663,12 +663,12 @@ mod tests {
         let at_max = render_wakatime_card(
             &data,
             &WakatimeCardOptions {
-                card_width: Some(1000.0),
+                card_width: Some(2000.0),
                 ..WakatimeCardOptions::default()
             },
         )
         .unwrap();
-        assert!(at_max.contains("width=\"1000\""));
+        assert!(at_max.contains("width=\"2000\""));
 
         let over_max = render_wakatime_card(
             &data,
@@ -689,6 +689,6 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(compact_over_max.contains("width=\"1000\""));
+        assert!(compact_over_max.contains("width=\"2000\""));
     }
 }

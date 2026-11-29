@@ -16,7 +16,7 @@ use crate::fmt::{
 use crate::svg::{Card, FlexDirection, FlexLayoutArgs, flex_layout};
 
 const CARD_MIN_WIDTH: f64 = 287.0;
-const CARD_MAX_WIDTH: f64 = 1000.0;
+const CARD_MAX_WIDTH: f64 = 2000.0;
 const CARD_DEFAULT_WIDTH: f64 = 287.0;
 const RANK_CARD_MIN_WIDTH: f64 = 420.0;
 const RANK_CARD_DEFAULT_WIDTH: f64 = 450.0;
@@ -795,12 +795,12 @@ mod tests {
         let at_max = render_stats_card(
             &sample_stats(),
             &StatsCardOptions {
-                card_width: Some(1000.0),
+                card_width: Some(2000.0),
                 ..StatsCardOptions::default()
             },
         )
         .unwrap();
-        assert!(at_max.contains("width=\"1000\""));
+        assert!(at_max.contains("width=\"2000\""));
 
         let over_max = render_stats_card(
             &sample_stats(),
@@ -822,7 +822,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(huge_title_no_rank.contains("width=\"1000\""));
+        assert!(huge_title_no_rank.contains("width=\"2000\""));
     }
 
     #[test]
