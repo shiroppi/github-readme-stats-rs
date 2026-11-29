@@ -25,6 +25,37 @@ tokio = { version = "1.54.1", default-features = false, features = ["macros", "n
 tower = { version = "0.5.3", default-features = false, features = ["util"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "ansi", "env-filter", "std"] }
+vercel_runtime = { version = "2.4", default-features = false, features = ["axum"] }
+
+[package]
+name = "github-readme-stats-vercel"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Vercel Rust Runtime serverless entry point for github-readme-stats-rs."
+
+[[bin]]
+name = "handler"
+path = "api/handler.rs"
+
+[dependencies]
+dotenvy.workspace = true
+github-readme-stats.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tracing-subscriber.workspace = true
+vercel_runtime.workspace = true
+
+[lints]
+workspace = true
+
+[profile.release]
+lto = "thin"
+opt-level = 3
+strip = true
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
