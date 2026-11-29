@@ -104,6 +104,20 @@ fn prod_app(
     )
 }
 
+fn prod_app_with_status(
+    responses: Vec<Result<HttpResponse, String>>,
+) -> (axum::Router, Arc<Mutex<Vec<RecordedHttpExchange>>>) {
+    app_with_config(
+        AppConfig {
+            pats: default_pats(),
+            enable_status_endpoints: true,
+            runtime_mode: RuntimeMode::Production,
+            ..AppConfig::default()
+        },
+        responses,
+    )
+}
+
 async fn send_get(app: axum::Router, uri: &str) -> (StatusCode, HeaderMap, String) {
     let Ok(req) = Request::builder().uri(uri).body(axum::body::Body::empty()) else {
         panic!("invalid test request URI: {uri}");
@@ -615,11 +629,37 @@ async fn error_paths_across_all_endpoints_match_parity_contract() {
 }
 
 #[tokio::test]
+async fn status_endpoints_disabled_by_default_return_404_while_cards_work() {
+    for uri in [
+        "/api/status/up",
+        "/api/status/up/",
+        "/api/status/pat-info",
+        "/api/status/pat-info/",
+    ] {
+        let (app, _) = prod_app(vec![]);
+        let (status, _, _) = send_get(app, uri).await;
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "expected 404 for disabled status route {uri}"
+        );
+    }
+
+    // Card routes still respond normally when status endpoints are disabled.
+    let (app, _) = prod_app(vec![ok_json(&sample_stats_graphql())]);
+    let (status, headers, body) = send_get(app, "/api?username=anuraghazra").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[CONTENT_TYPE], "image/svg+xml");
+    assert!(body.contains("Anurag Hazra's GitHub Stats"));
+}
+
+#[tokio::test]
 async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
     // /api/status/up: boolean, json, shields, failure no-store
     let up_ok = ok_json(r#"{"data":{"rateLimit":{"remaining":4986}}}"#);
     for (uri, expected) in [
         ("/api/status/up", "true"),
+        ("/api/status/up/", "true"),
         ("/api/status/up?type=boolean", "true"),
         ("/api/status/up?type=json", r#"{"up":true}"#),
         (
@@ -627,7 +667,7 @@ async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
             r#"{"schemaVersion":1,"label":"Public Instance","message":"up","color":"brightgreen","isError":true}"#,
         ),
     ] {
-        let (app, _) = prod_app(vec![up_ok.clone()]);
+        let (app, _) = prod_app_with_status(vec![up_ok.clone()]);
         let (status, headers, body) = send_get(app, uri).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(headers[CONTENT_TYPE], "application/json");
@@ -635,7 +675,7 @@ async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
         assert_eq!(body, expected);
     }
 
-    let (app, _) = prod_app(vec![Err("Network Error".to_owned())]);
+    let (app, _) = prod_app_with_status(vec![Err("Network Error".to_owned())]);
     let (status, headers, body) = send_get(app, "/api/status/up?type=shields").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers[CONTENT_TYPE], "application/json");
@@ -675,6 +715,7 @@ async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
                 token: ApiToken::new("t4"),
             },
         ],
+        enable_status_endpoints: true,
         runtime_mode: RuntimeMode::Production,
         ..AppConfig::default()
     };
@@ -721,7 +762,7 @@ async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
     );
 
     // /api/status/pat-info network error fallback -> no-store + "Something went wrong: ..."
-    let (app, _) = prod_app(vec![Err("Network Error".to_owned())]);
+    let (app, _) = prod_app_with_status(vec![Err("Network Error".to_owned())]);
     let (status, headers, body) = send_get(app, "/api/status/pat-info").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers[CONTENT_TYPE], "application/json");

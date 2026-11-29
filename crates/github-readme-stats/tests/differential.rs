@@ -1202,6 +1202,7 @@ async fn run_single_http_case(tc: HttpCase, report: &mut DiffReport) {
     let cfg = AppConfig {
         pats,
         cache_seconds_override: tc.env.cache_seconds.as_deref().and_then(parse_js_int),
+        enable_status_endpoints: true,
         runtime_mode,
         ..AppConfig::default()
     };
