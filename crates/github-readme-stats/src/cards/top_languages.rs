@@ -8,8 +8,8 @@ use crate::cards::{CommonCardOptions, TopLangLayout, TopLangStatsFormat};
 use crate::error::CardError;
 use crate::fetchers::top_languages::{LanguageStat, TopLanguagesMap};
 use crate::fmt::{
-    chunk_array, clamp_value, format_bytes, format_js_number, js_to_fixed, lowercase_trim,
-    measure_text, resolve_card_colors,
+    chunk_array, clamp_value, encode_html, format_bytes, format_js_number, js_to_fixed,
+    lowercase_trim, measure_text, resolve_card_colors, sanitize_hex_color,
 };
 use crate::svg::{
     Card, FlexDirection, FlexLayoutArgs, ProgressNodeArgs, create_progress_node, flex_layout,
@@ -258,8 +258,8 @@ pub fn trim_top_languages(
 
 fn lang_color_or_default(color: Option<&str>) -> &str {
     match color {
-        Some(c) if !c.is_empty() => c,
-        _ => DEFAULT_LANG_COLOR,
+        Some(c) => sanitize_hex_color(c, DEFAULT_LANG_COLOR),
+        None => DEFAULT_LANG_COLOR,
     }
 }
 
@@ -298,7 +298,7 @@ fn create_progress_text_node(
         progress_bar_background_color: "#ddd",
         delay_ms: u64::try_from(stagger_delay + 300).unwrap_or(u64::MAX),
     });
-    let name = &lang.name;
+    let name = encode_html(&lang.name);
 
     Ok(format!(
         "\n    <g class=\"stagger\" style=\"animation-delay: {stagger_delay}ms\">\n      <text data-testid=\"lang-name\" x=\"2\" y=\"15\" class=\"lang-name\">{name}</text>\n      <text x=\"{progress_text_x}\" y=\"34\" class=\"lang-name\">{display_value}</text>\n      {progress_node}\n    </g>\n  "
@@ -316,7 +316,7 @@ fn create_compact_lang_node(
     let display_value = get_display_value(lang.size, percentages, stats_format)?;
     let stagger_delay = (index + 3) * 150;
     let color = lang_color_or_default(lang.color.as_deref());
-    let name = &lang.name;
+    let name = encode_html(&lang.name);
     let trailing = match progress_visibility {
         ProgressVisibility::Hidden => "",
         ProgressVisibility::Visible => &display_value,
@@ -507,7 +507,7 @@ fn render_donut_vertical_layout(
         let delay = start_delay_coefficient * 100;
         let indent_str = format_js_number(indent);
         let percentage_str = format_js_number(percentage);
-        let color = lang.color.as_deref().unwrap_or("");
+        let color = lang_color_or_default(lang.color.as_deref());
 
         let _ = write!(
             circles,
@@ -543,7 +543,7 @@ fn render_pie_layout(
     let mut paths = String::new();
 
     for (start_delay_coefficient, lang) in (1_u64..).zip(langs.iter()) {
-        let color = lang.color.as_deref().unwrap_or("");
+        let color = lang_color_or_default(lang.color.as_deref());
         if langs.len() == 1 {
             let _ = write!(
                 paths,
@@ -639,7 +639,7 @@ fn render_donut_layout(
     let donut_paths = if langs.len() == 1 {
         let center_str = format_js_number(center_x);
         let r_str = format_js_number(radius);
-        let color = langs[0].color.as_deref().unwrap_or("");
+        let color = lang_color_or_default(langs[0].color.as_deref());
         format!(
             "<circle cx=\"{center_str}\" cy=\"{center_str}\" r=\"{r_str}\" stroke=\"{color}\" fill=\"none\" stroke-width=\"{stroke_width}\" data-testid=\"lang-donut\" size=\"100\"/>"
         )
@@ -650,7 +650,7 @@ fn render_donut_layout(
             let delay = stagger_delay + 300;
             let size_str = format_js_number(section.percent);
             let d = &section.d;
-            let color = langs[index].color.as_deref().unwrap_or("");
+            let color = lang_color_or_default(langs[index].color.as_deref());
             let _ = write!(
                 out,
                 "\n       <g class=\"stagger\" style=\"animation-delay: {delay}ms\">\n        <path\n          data-testid=\"lang-donut\"\n          size=\"{size_str}\"\n          d=\"{d}\"\n          stroke=\"{color}\"\n          fill=\"none\"\n          stroke-width=\"{stroke_width}\">\n        </path>\n      </g>\n      "
@@ -1024,5 +1024,48 @@ mod tests {
         )
         .unwrap();
         assert!(one_pie.contains("<circle\n          cx=\"150\"\n          cy=\"100\"\n          r=\"90\"\n          stroke=\"none\"\n          fill=\"#0f0\"\n          data-testid=\"lang-pie\"\n          size=\"100\"\n        />"));
+    }
+
+    #[test]
+    fn neutralizes_malicious_language_name_and_color_across_layouts() {
+        let mut langs = TopLanguagesMap::new();
+        langs.insert(
+            "bad".to_owned(),
+            LanguageStat {
+                color: Some(r##"#fff"/><script>alert(1)</script>"##.to_owned()),
+                name: "<script>alert(2)</script>".to_owned(),
+                size: 200.0,
+                count: 1,
+            },
+        );
+        langs.insert(
+            "ok".to_owned(),
+            LanguageStat {
+                color: Some("#dea584".to_owned()),
+                name: "Rust".to_owned(),
+                size: 100.0,
+                count: 1,
+            },
+        );
+
+        for layout in [
+            TopLangLayout::Normal,
+            TopLangLayout::Compact,
+            TopLangLayout::Donut,
+            TopLangLayout::DonutVertical,
+            TopLangLayout::Pie,
+        ] {
+            let svg = render_top_languages(
+                &langs,
+                &TopLanguagesCardOptions {
+                    layout,
+                    ..TopLanguagesCardOptions::default()
+                },
+            )
+            .unwrap();
+            assert!(!svg.contains("<script>"), "layout {layout:?} leaked script");
+            assert!(svg.contains("&#60;script&#62;alert(2)&#60;/script&#62;"));
+            assert!(svg.contains("#858585"));
+        }
     }
 }

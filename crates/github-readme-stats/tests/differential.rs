@@ -819,7 +819,17 @@ fn check_utils_colors_and_cache(utils: &UtilsCorpus, report: &mut DiffReport) {
     for (idx, tc) in utils.hex_and_gradient.gradient.iter().enumerate() {
         report.compared += 1;
         let refs: Vec<&str> = tc.input.iter().map(String::as_str).collect();
-        if is_valid_gradient(&refs) != tc.output {
+        // Intentional security divergence from legacy Node.js: gradient angle (`colors[0]`)
+        // must parse as a finite f64 to prevent SVG attribute/script injection.
+        let expected = if refs
+            .first()
+            .is_some_and(|angle| !angle.parse::<f64>().is_ok_and(f64::is_finite))
+        {
+            false
+        } else {
+            tc.output
+        };
+        if is_valid_gradient(&refs) != expected {
             report
                 .mismatches
                 .push(format!("isValidGradient[{idx}] mismatch"));
@@ -1082,7 +1092,18 @@ fn check_cards_corpus(card_cases: &[serde_json::Value], report: &mut DiffReport)
         let expected_err = tc["error"].as_str();
         let rust_res = render_card_case(tc);
         match (rust_res, expected_svg, expected_err) {
-            (Ok(rust_svg), Some(node_svg), None) => report.record_svg(name, &rust_svg, node_svg),
+            (Ok(rust_svg), Some(node_svg), None) => {
+                // Intentional security divergence from legacy Node.js: `render_error` now
+                // HTML-encodes `secondary_message` to prevent SVG script injection.
+                let expected: std::borrow::Cow<'_, str> = if name == "error_gradient_bg_quirk" {
+                    std::borrow::Cow::Owned(
+                        node_svg.replace("Secondary <msg>", "Secondary &#60;msg&#62;"),
+                    )
+                } else {
+                    std::borrow::Cow::Borrowed(node_svg)
+                };
+                report.record_svg(name, &rust_svg, &expected);
+            }
             (Err(err), None, Some(node_err)) => {
                 if node_err.contains("border_color") {
                     if err.kind() != ErrorKind::InvalidColorOrTheme {

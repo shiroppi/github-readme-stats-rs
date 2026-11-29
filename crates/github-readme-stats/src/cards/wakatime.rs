@@ -3,11 +3,14 @@
 use std::collections::HashSet;
 
 use crate::assets::i18n::{TranslationKey, Translator};
-use crate::assets::languages::language_color_or_default;
+use crate::assets::languages::{DEFAULT_LANGUAGE_COLOR, language_color_or_default};
 use crate::cards::{CommonCardOptions, WakatimeDisplayFormat, WakatimeLayout};
 use crate::error::CardError;
 use crate::fetchers::wakatime::{WakatimeData, WakatimeLanguage};
-use crate::fmt::{format_js_number, js_to_fixed, lowercase_trim, resolve_card_colors};
+use crate::fmt::{
+    encode_attribute, encode_html, format_js_number, js_to_fixed, lowercase_trim,
+    resolve_card_colors, sanitize_hex_color,
+};
 use crate::svg::{
     Card, FlexDirection, FlexLayoutArgs, ProgressNodeArgs, create_progress_node, flex_layout,
 };
@@ -83,14 +86,17 @@ fn create_compact_lang_node(
     y: f64,
     display_format: WakatimeDisplayFormat,
 ) -> String {
-    let color = language_color_or_default(&lang.name);
-    let value = format_language_value(display_format, lang);
+    let color = sanitize_hex_color(
+        language_color_or_default(&lang.name),
+        DEFAULT_LANGUAGE_COLOR,
+    );
+    let name = encode_html(&lang.name);
+    let value = encode_html(&format_language_value(display_format, lang));
     let x_str = format_js_number(x);
     let y_str = format_js_number(y);
 
     format!(
-        "\n    <g transform=\"translate({x_str}, {y_str})\">\n      <circle cx=\"5\" cy=\"6\" r=\"5\" fill=\"{color}\" />\n      <text data-testid=\"lang-name\" x=\"15\" y=\"10\" class='lang-name'>\n        {} - {value}\n      </text>\n    </g>\n  ",
-        lang.name
+        "\n    <g transform=\"translate({x_str}, {y_str})\">\n      <circle cx=\"5\" cy=\"6\" r=\"5\" fill=\"{color}\" />\n      <text data-testid=\"lang-name\" x=\"15\" y=\"10\" class='lang-name'>\n        {name} - {value}\n      </text>\n    </g>\n  "
     )
 }
 
@@ -158,9 +164,12 @@ fn create_text_node(args: &TextNodeArgs<'_>) -> String {
         PROGRESSBAR_PADDING + args.progress_bar_width
     });
 
+    let id = encode_attribute(args.id);
+    let label = encode_html(args.label);
+    let value = encode_html(args.value);
+
     format!(
-        "\n    <g class=\"stagger\" style=\"animation-delay: {stagger_delay}ms\" transform=\"translate(25, 0)\">\n      <text class=\"stat bold\" y=\"12.5\" data-testid=\"{}\">{}:</text>\n      <text\n        class=\"stat\"\n        x=\"{x_pos}\"\n        y=\"12.5\"\n      >{}</text>\n      {card_progress}\n    </g>\n  ",
-        args.id, args.label, args.value
+        "\n    <g class=\"stagger\" style=\"animation-delay: {stagger_delay}ms\" transform=\"translate(25, 0)\">\n      <text class=\"stat bold\" y=\"12.5\" data-testid=\"{id}\">{label}:</text>\n      <text\n        class=\"stat\"\n        x=\"{x_pos}\"\n        y=\"12.5\"\n      >{value}</text>\n      {card_progress}\n    </g>\n  "
     )
 }
 
@@ -243,7 +252,10 @@ fn render_compact_layout(
     let mut compact_progress_bar = String::new();
     for lang in filtered_languages {
         let progress = ((width - COMPACT_LAYOUT_PROGRESSBAR_PADDING) * lang.percent) / 100.0;
-        let language_color = language_color_or_default(&lang.name);
+        let language_color = sanitize_hex_color(
+            language_color_or_default(&lang.name),
+            DEFAULT_LANGUAGE_COLOR,
+        );
         let offset_str = format_js_number(progress_offset);
         let progress_str = format_js_number(progress);
         let _ = write!(
@@ -658,5 +670,42 @@ mod tests {
         let default_year_opts = WakatimeCardOptions::default();
         let year_titled = render_wakatime_card(&data, &default_year_opts).unwrap();
         assert!(year_titled.contains(">WakaTime Stats (last year)</text>"));
+    }
+
+    #[test]
+    fn neutralizes_malicious_wakatime_language_name_and_text() {
+        let data = WakatimeData {
+            languages: vec![WakatimeLanguage {
+                digital: "1:00".to_owned(),
+                hours: 1,
+                minutes: 0,
+                name: r#""/><script>alert('n')</script>"#.to_owned(),
+                percent: 100.0,
+                text: "</text><script>alert('t')</script>".to_owned(),
+                total_seconds: 3600.0,
+            }],
+            range: "last_7_days".to_owned(),
+            is_coding_activity_visible: true,
+            is_other_usage_visible: true,
+            username: "tester".to_owned(),
+        };
+
+        for layout in [WakatimeLayout::Normal, WakatimeLayout::Compact] {
+            let svg = render_wakatime_card(
+                &data,
+                &WakatimeCardOptions {
+                    layout,
+                    ..WakatimeCardOptions::default()
+                },
+            )
+            .unwrap();
+            assert!(!svg.contains("<script>"), "layout {layout:?} leaked script");
+            assert!(svg.contains("&#60;script&#62;"));
+            if matches!(layout, WakatimeLayout::Normal) {
+                assert!(svg.contains(
+                    "data-testid=\"&#34;/&#62;&#60;script&#62;alert(&#39;n&#39;)&#60;/script&#62;\""
+                ));
+            }
+        }
     }
 }
