@@ -290,12 +290,12 @@ impl AppConfig {
     }
 }
 
-/// Checks `/PAT_\d*$/` semantics: contains `"PAT_"` and all bytes after `"PAT_"` are ASCII digits.
+/// Checks `^PAT_\d+$` semantics: starts with `"PAT_"` followed by a non-empty ASCII digit suffix.
+///
+/// Intentionally stricter than the upstream JS `/PAT_\d*$/` regex for operator-env hygiene.
 fn is_pat_env_key(key: &str) -> bool {
-    let Some(idx) = key.find("PAT_") else {
-        return false;
-    };
-    key[idx + 4..].bytes().all(|b| b.is_ascii_digit())
+    key.strip_prefix("PAT_")
+        .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Target resource category checked by [`guard_access`].
@@ -682,11 +682,25 @@ mod tests {
     }
 
     #[test]
+    fn is_pat_env_key_matches_strict_prefix_and_digits() {
+        assert!(is_pat_env_key("PAT_1"));
+        assert!(is_pat_env_key("PAT_12"));
+
+        assert!(!is_pat_env_key("PAT_"));
+        assert!(!is_pat_env_key("FOO_PAT_1"));
+        assert!(!is_pat_env_key("PAT_A"));
+        assert!(!is_pat_env_key("PAT_1A"));
+    }
+
+    #[test]
     fn app_config_from_env_iter_parses_all_fields() {
         let cfg = AppConfig::from_env_iter([
             ("PAT_1", "tok1"),
             ("PAT_2", "tok2"),
             ("PAT_", "tok0"),
+            ("FOO_PAT_1", "ignored_prefix"),
+            ("PAT_A", "ignored_alpha"),
+            ("PAT_1A", "ignored_alnum"),
             ("PAT_NOT_A_NUM", "ignored"),
             ("WHITELIST", "alice,bob"),
             ("GIST_WHITELIST", "g1"),
@@ -697,8 +711,8 @@ mod tests {
             ("NODE_ENV", "development"),
         ]);
 
-        assert_eq!(cfg.pats.len(), 3);
-        assert_eq!(cfg.retry_limit(), 3);
+        assert_eq!(cfg.pats.len(), 2);
+        assert_eq!(cfg.retry_limit(), 2);
         assert_eq!(cfg.pat_for_retry(0).map(ApiToken::as_str), Some("tok1"));
         assert_eq!(cfg.pat_for_retry(1).map(ApiToken::as_str), Some("tok2"));
         assert_eq!(cfg.pat_for_retry(2), None);

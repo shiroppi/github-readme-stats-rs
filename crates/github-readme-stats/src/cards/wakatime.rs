@@ -17,6 +17,7 @@ use crate::svg::{
 
 const DEFAULT_CARD_WIDTH: f64 = 495.0;
 const MIN_CARD_WIDTH: f64 = 250.0;
+const CARD_MAX_WIDTH: f64 = 2000.0;
 const COMPACT_LAYOUT_MIN_WIDTH: f64 = 400.0;
 const DEFAULT_LINE_HEIGHT: i64 = 25;
 const PROGRESSBAR_PADDING: f64 = 130.0;
@@ -198,7 +199,7 @@ fn normalize_card_width(value: Option<f64>, layout: WakatimeLayout) -> f64 {
                 WakatimeLayout::Compact => COMPACT_LAYOUT_MIN_WIDTH,
                 WakatimeLayout::Normal => MIN_CARD_WIDTH,
             };
-            v.max(min)
+            v.clamp(min, CARD_MAX_WIDTH)
         }
         _ => DEFAULT_CARD_WIDTH,
     }
@@ -670,6 +671,37 @@ mod tests {
         let default_year_opts = WakatimeCardOptions::default();
         let year_titled = render_wakatime_card(&data, &default_year_opts).unwrap();
         assert!(year_titled.contains(">WakaTime Stats (last year)</text>"));
+
+        let at_max = render_wakatime_card(
+            &data,
+            &WakatimeCardOptions {
+                card_width: Some(2000.0),
+                ..WakatimeCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(at_max.contains("width=\"2000\""));
+
+        let over_max = render_wakatime_card(
+            &data,
+            &WakatimeCardOptions {
+                card_width: Some(5000.0),
+                ..WakatimeCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(over_max, at_max);
+
+        let compact_over_max = render_wakatime_card(
+            &data,
+            &WakatimeCardOptions {
+                card_width: Some(5000.0),
+                layout: WakatimeLayout::Compact,
+                ..WakatimeCardOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(compact_over_max.contains("width=\"2000\""));
     }
 
     #[test]

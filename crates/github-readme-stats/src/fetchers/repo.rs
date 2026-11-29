@@ -162,9 +162,20 @@ pub async fn fetch_repo<C: HttpClient + ?Sized>(
     });
 
     let response = retry_with_pats(config, |token, _retries| {
-        let auth = format!("token {}", token.unwrap_or("undefined"));
-        let req = github_graphql_request(REPO_QUERY, &variables, &auth);
-        client.send(req)
+        let req = token.map(|tok| {
+            let auth = format!("token {tok}");
+            github_graphql_request(REPO_QUERY, &variables, &auth)
+        });
+        async move {
+            let Some(req) = req else {
+                return Err(CardError::custom(
+                    ErrorKind::NoTokens,
+                    "No GitHub API tokens found",
+                    None,
+                ));
+            };
+            client.send(req).await
+        }
     })
     .await?;
 
@@ -208,7 +219,7 @@ pub async fn fetch_repo<C: HttpClient + ?Sized>(
 mod tests {
     use std::sync::Mutex;
 
-    use crate::config::RuntimeMode;
+    use crate::config::{ApiToken, NamedPat, RuntimeMode};
     use crate::fetchers::http::{BoxFuture, HttpRequest, HttpResponse};
 
     use super::*;
@@ -243,6 +254,10 @@ mod tests {
 
     fn test_config() -> AppConfig {
         AppConfig {
+            pats: vec![NamedPat {
+                name: "PAT_1".to_owned(),
+                token: ApiToken::new("test_token"),
+            }],
             runtime_mode: RuntimeMode::Test,
             ..AppConfig::default()
         }
@@ -447,5 +462,37 @@ mod tests {
             err_repo.message(),
             "Missing params \"repo\" make sure you pass the parameters in URL"
         );
+    }
+
+    #[tokio::test]
+    async fn errors_without_http_request_when_no_token_configured() {
+        let client = MockHttpClient::with_body(r"{}");
+        let test_mode_no_pats = AppConfig {
+            runtime_mode: RuntimeMode::Test,
+            ..AppConfig::default()
+        };
+        let err = fetch_repo(
+            &client,
+            &test_mode_no_pats,
+            Some("anuraghazra"),
+            Some("convoychat"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NoTokens);
+        assert_eq!(err.message(), "No GitHub API tokens found");
+        assert!(client.requests.lock().unwrap().is_empty());
+
+        let prod_mode_no_pats = AppConfig::default();
+        let err = fetch_repo(
+            &client,
+            &prod_mode_no_pats,
+            Some("anuraghazra"),
+            Some("convoychat"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NoTokens);
+        assert!(client.requests.lock().unwrap().is_empty());
     }
 }
