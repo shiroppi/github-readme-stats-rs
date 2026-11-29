@@ -51,11 +51,6 @@
   - [Quick Tip (Align The Cards)](#quick-tip-align-the-cards)
     - [Stats and top languages cards](#stats-and-top-languages-cards)
     - [Pinning repositories](#pinning-repositories)
-- [Self-hosted](#self-hosted)
-  - [First step: get your Personal Access Token (PAT)](#first-step-get-your-personal-access-token-pat)
-  - [On Vercel](#on-vercel)
-  - [On other platforms](#on-other-platforms)
-  - [Available environment variables](#available-environment-variables)
 </details>
 
 # GitHub Stats Card
