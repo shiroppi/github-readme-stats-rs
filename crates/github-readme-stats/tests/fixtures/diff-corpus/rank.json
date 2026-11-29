@@ -1,0 +1,290 @@
+[
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 0,
+      "prs": 0,
+      "issues": 0,
+      "reviews": 0,
+      "repos": 0,
+      "stars": 0,
+      "followers": 0
+    },
+    "output": {
+      "level": "C",
+      "percentile": 100
+    }
+  },
+  {
+    "input": {
+      "all_commits": true,
+      "commits": 0,
+      "prs": 0,
+      "issues": 0,
+      "reviews": 0,
+      "repos": 0,
+      "stars": 0,
+      "followers": 0
+    },
+    "output": {
+      "level": "C",
+      "percentile": 100
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 1,
+      "prs": 0,
+      "issues": 0,
+      "reviews": 0,
+      "repos": 0,
+      "stars": 0,
+      "followers": 0
+    },
+    "output": {
+      "level": "C",
+      "percentile": 99.95385418920115
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 50,
+      "prs": 10,
+      "issues": 5,
+      "reviews": 1,
+      "repos": 2,
+      "stars": 10,
+      "followers": 2
+    },
+    "output": {
+      "level": "C+",
+      "percentile": 84.14230689691632
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 100,
+      "prs": 25,
+      "issues": 15,
+      "reviews": 2,
+      "repos": 5,
+      "stars": 25,
+      "followers": 5
+    },
+    "output": {
+      "level": "B-",
+      "percentile": 67.75103498991517
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 100,
+      "prs": 50,
+      "issues": 25,
+      "reviews": 10,
+      "repos": 10,
+      "stars": 200,
+      "followers": 100
+    },
+    "output": {
+      "level": "A-",
+      "percentile": 36.9822971451624
+    }
+  },
+  {
+    "input": {
+      "all_commits": true,
+      "commits": 100,
+      "prs": 50,
+      "issues": 25,
+      "reviews": 10,
+      "repos": 10,
+      "stars": 200,
+      "followers": 100
+    },
+    "output": {
+      "level": "B+",
+      "percentile": 39.90187561652255
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 250,
+      "prs": 50,
+      "issues": 25,
+      "reviews": 2,
+      "repos": 0,
+      "stars": 50,
+      "followers": 10
+    },
+    "output": {
+      "level": "B+",
+      "percentile": 50
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 400,
+      "prs": 60,
+      "issues": 30,
+      "reviews": 5,
+      "repos": 12,
+      "stars": 120,
+      "followers": 30
+    },
+    "output": {
+      "level": "A-",
+      "percentile": 33.367519712588546
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 700,
+      "prs": 120,
+      "issues": 60,
+      "reviews": 12,
+      "repos": 20,
+      "stars": 400,
+      "followers": 80
+    },
+    "output": {
+      "level": "A",
+      "percentile": 13.46844522966677
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 1000,
+      "prs": 500,
+      "issues": 300,
+      "reviews": 100,
+      "repos": 50,
+      "stars": 5000,
+      "followers": 1000
+    },
+    "output": {
+      "level": "A+",
+      "percentile": 1.4806564885004092
+    }
+  },
+  {
+    "input": {
+      "all_commits": true,
+      "commits": 1000,
+      "prs": 150,
+      "issues": 70,
+      "reviews": 25,
+      "repos": 15,
+      "stars": 800,
+      "followers": 150
+    },
+    "output": {
+      "level": "A",
+      "percentile": 15.137950379276576
+    }
+  },
+  {
+    "input": {
+      "all_commits": true,
+      "commits": 10000,
+      "prs": 1000,
+      "issues": 500,
+      "reviews": 200,
+      "repos": 100,
+      "stars": 50000,
+      "followers": 10000
+    },
+    "output": {
+      "level": "S",
+      "percentile": 0.057932872435584315
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 500000,
+      "prs": 100000,
+      "issues": 50000,
+      "reviews": 50000,
+      "repos": 1000,
+      "stars": 1000000,
+      "followers": 1000000
+    },
+    "output": {
+      "level": "S",
+      "percentile": 0.0017499158375122725
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 0,
+      "prs": 0,
+      "issues": 0,
+      "reviews": 0,
+      "repos": 0,
+      "stars": 5000,
+      "followers": 0
+    },
+    "output": {
+      "level": "B-",
+      "percentile": 66.996699669967
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 300,
+      "prs": 300,
+      "issues": 200,
+      "reviews": 50,
+      "repos": 0,
+      "stars": 100,
+      "followers": 0
+    },
+    "output": {
+      "level": "A-",
+      "percentile": 27.122209803598174
+    }
+  },
+  {
+    "input": {
+      "all_commits": false,
+      "commits": 9007199254740992,
+      "prs": 10,
+      "issues": 5,
+      "reviews": 1,
+      "repos": 1,
+      "stars": 100,
+      "followers": 50
+    },
+    "output": {
+      "level": "B+",
+      "percentile": 47.41090861975871
+    }
+  },
+  {
+    "input": {
+      "all_commits": true,
+      "commits": 9007199254740992,
+      "prs": 9007199254740992,
+      "issues": 100,
+      "reviews": 50,
+      "repos": 10,
+      "stars": 9007199254740992,
+      "followers": 100
+    },
+    "output": {
+      "level": "A+",
+      "percentile": 1.2784093392619655
+    }
+  }
+]

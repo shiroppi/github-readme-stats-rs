@@ -1,0 +1,843 @@
+{
+  "kFormatter": [
+    {
+      "num": 0,
+      "precision": null,
+      "output": 0
+    },
+    {
+      "num": 1,
+      "precision": null,
+      "output": 1
+    },
+    {
+      "num": -1,
+      "precision": null,
+      "output": -1
+    },
+    {
+      "num": -1,
+      "precision": 0,
+      "output": "-0k"
+    },
+    {
+      "num": -1,
+      "precision": 1,
+      "output": "-0.0k"
+    },
+    {
+      "num": -500,
+      "precision": 2,
+      "output": "-0.50k"
+    },
+    {
+      "num": 500,
+      "precision": null,
+      "output": 500
+    },
+    {
+      "num": 500,
+      "precision": 0,
+      "output": "1k"
+    },
+    {
+      "num": 500,
+      "precision": 2,
+      "output": "0.50k"
+    },
+    {
+      "num": 999,
+      "precision": null,
+      "output": 999
+    },
+    {
+      "num": 1000,
+      "precision": null,
+      "output": "1k"
+    },
+    {
+      "num": 1050,
+      "precision": 1,
+      "output": "1.1k"
+    },
+    {
+      "num": 1200,
+      "precision": null,
+      "output": "1.2k"
+    },
+    {
+      "num": 1250,
+      "precision": 1,
+      "output": "1.3k"
+    },
+    {
+      "num": 1999,
+      "precision": null,
+      "output": "2k"
+    },
+    {
+      "num": 12345,
+      "precision": null,
+      "output": "12.3k"
+    },
+    {
+      "num": 12345,
+      "precision": 0,
+      "output": "12k"
+    },
+    {
+      "num": 12345,
+      "precision": 2,
+      "output": "12.35k"
+    },
+    {
+      "num": -1234,
+      "precision": null,
+      "output": "-1.2k"
+    },
+    {
+      "num": -1234,
+      "precision": 1,
+      "output": "-1.2k"
+    },
+    {
+      "num": 999999,
+      "precision": null,
+      "output": "1000k"
+    },
+    {
+      "num": 1000000,
+      "precision": null,
+      "output": "1000k"
+    },
+    {
+      "num": 9007199254740992,
+      "precision": null,
+      "output": "9007199254741k"
+    },
+    {
+      "num": 9007199254740992,
+      "precision": null,
+      "output": "9007199254741k"
+    },
+    {
+      "num": 9007199254740992,
+      "precision": 2,
+      "output": "9007199254740.99k"
+    }
+  ],
+  "formatBytes": [
+    {
+      "bytes": 0,
+      "output": "0 B"
+    },
+    {
+      "bytes": 1,
+      "output": "1.0 B"
+    },
+    {
+      "bytes": 512,
+      "output": "512.0 B"
+    },
+    {
+      "bytes": 1023,
+      "output": "1023.0 B"
+    },
+    {
+      "bytes": 1024,
+      "output": "1.0 KB"
+    },
+    {
+      "bytes": 1536,
+      "output": "1.5 KB"
+    },
+    {
+      "bytes": 1048576,
+      "output": "1.0 MB"
+    },
+    {
+      "bytes": 1073741824,
+      "output": "1.0 GB"
+    },
+    {
+      "bytes": 1099511627776,
+      "output": "1.0 TB"
+    },
+    {
+      "bytes": 1125899906842624,
+      "output": "1.0 PB"
+    },
+    {
+      "bytes": 1152921504606847000,
+      "output": "1.0 EB"
+    }
+  ],
+  "encodeHTML": [
+    {
+      "input": "hello world",
+      "output": "hello world"
+    },
+    {
+      "input": "<script>alert('xss')</script>",
+      "output": "&#60;script&#62;alert('xss')&#60;/script&#62;"
+    },
+    {
+      "input": "a & b &amp; &#123; <# >#",
+      "output": "a &#38; b &#38;amp; &#123; <# >#"
+    },
+    {
+      "input": "<#foo >#bar &#999; &foo <bar >baz",
+      "output": "<#foo >#bar &#999; &#38;foo &#60;bar &#62;baz"
+    },
+    {
+      "input": "日本語と中文",
+      "output": "&#26085;&#26412;&#35486;&#12392;&#20013;&#25991;"
+    },
+    {
+      "input": "emoji 💩 🚀 test",
+      "output": "emoji 💩 🚀 test"
+    },
+    {
+      "input": "backspace\bremoved",
+      "output": "backspaceremoved"
+    },
+    {
+      "input": "boundary    香 馚",
+      "output": "boundary  &#160; &#39321; 馚"
+    }
+  ],
+  "wrapTextMultiline": [
+    {
+      "text": "Short text",
+      "width": 59,
+      "maxLines": 3,
+      "output": [
+        "Short text"
+      ]
+    },
+    {
+      "text": "This is a much longer description that should definitely wrap across multiple lines when given a narrow width parameter.",
+      "width": 35,
+      "maxLines": 3,
+      "output": [
+        "This is a much longer description",
+        "that should definitely wrap across",
+        "multiple lines when given a narrow..."
+      ]
+    },
+    {
+      "text": "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen",
+      "width": 20,
+      "maxLines": 2,
+      "output": [
+        "One two three four",
+        "five six seven eight..."
+      ]
+    },
+    {
+      "text": "中文描述，第二行，第三行，第四行",
+      "width": 59,
+      "maxLines": 3,
+      "output": [
+        "&#20013;&#25991;&#25551;&#36848;",
+        "&#31532;&#20108;&#34892;",
+        "&#31532;&#19977;&#34892;..."
+      ]
+    },
+    {
+      "text": "Emoji 💩🚀🎉 wrap test with <tags> & entities",
+      "width": 20,
+      "maxLines": 3,
+      "output": [
+        "Emoji 💩🚀🎉 wrap",
+        "test with",
+        "&#60;tags&#62; &#38;..."
+      ]
+    },
+    {
+      "text": "💩💩💩💩💩💩💩💩💩💩 alpha beta gamma",
+      "width": 12,
+      "maxLines": 3,
+      "output": [
+        "💩💩💩💩💩💩💩💩💩💩",
+        "alpha beta",
+        "gamma"
+      ]
+    },
+    {
+      "text": "",
+      "width": 59,
+      "maxLines": 3,
+      "output": []
+    }
+  ],
+  "measureText": [
+    {
+      "text": "Hello World",
+      "fontSize": 10,
+      "output": 51.62500000000001
+    },
+    {
+      "text": "GitHub Stats",
+      "fontSize": 10,
+      "output": 56.59375
+    },
+    {
+      "text": "GitHub Stats",
+      "fontSize": 18,
+      "output": 101.86874999999999
+    },
+    {
+      "text": "日本語テスト",
+      "fontSize": 10,
+      "output": 31.675657894736823
+    },
+    {
+      "text": "💩🚀",
+      "fontSize": 10,
+      "output": 21.11710526315788
+    },
+    {
+      "text": "WWWWWWWWWW",
+      "fontSize": 12,
+      "output": 113.24999999999997
+    },
+    {
+      "text": "iiiiiiiiii",
+      "fontSize": 12,
+      "output": 26.625
+    }
+  ],
+  "parseEmojis": [
+    {
+      "input": ":rocket: fast :fire:",
+      "output": "🚀 fast 🔥"
+    },
+    {
+      "input": ":unknown_emoji: test",
+      "output": " test"
+    },
+    {
+      "input": ":flag-us: stays :+1: stays",
+      "output": ":flag-us: stays :+1: stays"
+    },
+    {
+      "input": ":foo: removed :sparkles: kept",
+      "output": " removed ✨ kept"
+    },
+    {
+      "input": "plain text",
+      "output": "plain text"
+    },
+    {
+      "input": ":heart::star:",
+      "output": "❤️⭐"
+    }
+  ],
+  "parseBoolean": [
+    {
+      "input": "true",
+      "output": true
+    },
+    {
+      "input": "TRUE",
+      "output": true
+    },
+    {
+      "input": "True",
+      "output": true
+    },
+    {
+      "input": "false",
+      "output": false
+    },
+    {
+      "input": "FALSE",
+      "output": false
+    },
+    {
+      "input": "1",
+      "output": null
+    },
+    {
+      "input": "0",
+      "output": null
+    },
+    {
+      "input": "",
+      "output": null
+    },
+    {
+      "input": "yes",
+      "output": null
+    },
+    {
+      "input": null,
+      "output": null
+    },
+    {
+      "input": "__UNDEFINED__",
+      "output": null
+    }
+  ],
+  "parseArray": [
+    {
+      "input": "a,b,c",
+      "output": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "input": "",
+      "output": []
+    },
+    {
+      "input": "stars, commits",
+      "output": [
+        "stars",
+        " commits"
+      ]
+    },
+    {
+      "input": "  ",
+      "output": [
+        "  "
+      ]
+    },
+    {
+      "input": null,
+      "output": []
+    },
+    {
+      "input": "__UNDEFINED__",
+      "output": []
+    }
+  ],
+  "lowercaseTrim": [
+    {
+      "input": " Hello World ",
+      "output": "hello world"
+    },
+    {
+      "input": "RUST",
+      "output": "rust"
+    },
+    {
+      "input": "  TypeScript  ",
+      "output": "typescript"
+    }
+  ],
+  "clampValue": [
+    {
+      "number": 50,
+      "min": 0,
+      "max": 100,
+      "output": 50
+    },
+    {
+      "number": -5,
+      "min": 0,
+      "max": 100,
+      "output": 0
+    },
+    {
+      "number": 150,
+      "min": 0,
+      "max": 100,
+      "output": 100
+    },
+    {
+      "number": 89.38,
+      "min": 0,
+      "max": 100,
+      "output": 89.38
+    },
+    {
+      "number": "42",
+      "min": 0,
+      "max": 100,
+      "output": 42
+    },
+    {
+      "number": "12px",
+      "min": 0,
+      "max": 100,
+      "output": null
+    },
+    {
+      "number": "abc",
+      "min": 10,
+      "max": 100,
+      "output": 10
+    }
+  ],
+  "chunkArray": [
+    {
+      "arr": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "perChunk": 2.5,
+      "output": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    {
+      "arr": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "perChunk": 2,
+      "output": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "arr": [
+        1,
+        2,
+        3
+      ],
+      "perChunk": 1.5,
+      "output": [
+        [
+          1,
+          2
+        ],
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "arr": [],
+      "perChunk": 2,
+      "output": []
+    }
+  ],
+  "dateDiff": [
+    {
+      "d1": "2026-01-01T00:00:00Z",
+      "d2": "2026-01-01T00:10:30Z",
+      "output": -10
+    },
+    {
+      "d1": "2026-01-01T00:10:30Z",
+      "d2": "2026-01-01T00:00:00Z",
+      "output": 11
+    },
+    {
+      "d1": "2026-01-01T00:00:30Z",
+      "d2": "2026-01-01T00:00:00Z",
+      "output": 1
+    },
+    {
+      "d1": "2026-01-01T00:00:00Z",
+      "d2": "2026-01-01T01:00:00Z",
+      "output": -60
+    }
+  ],
+  "hexAndGradient": {
+    "hex": [
+      {
+        "input": "fff",
+        "output": true
+      },
+      {
+        "input": "ffff",
+        "output": true
+      },
+      {
+        "input": "ffffff",
+        "output": true
+      },
+      {
+        "input": "ffffffff",
+        "output": true
+      },
+      {
+        "input": "#fff",
+        "output": false
+      },
+      {
+        "input": "ggg",
+        "output": false
+      },
+      {
+        "input": "12",
+        "output": false
+      },
+      {
+        "input": "12345",
+        "output": false
+      },
+      {
+        "input": "1234567",
+        "output": false
+      },
+      {
+        "input": "ABCDEF",
+        "output": true
+      }
+    ],
+    "gradient": [
+      {
+        "input": [
+          "35",
+          "ff0000",
+          "00ff00"
+        ],
+        "output": true
+      },
+      {
+        "input": [
+          "35",
+          "ff0000",
+          "00ff00",
+          "0000ff"
+        ],
+        "output": true
+      },
+      {
+        "input": [
+          "35",
+          "ff0000"
+        ],
+        "output": false
+      },
+      {
+        "input": [
+          "35",
+          "zzzzzz",
+          "00ff00"
+        ],
+        "output": false
+      },
+      {
+        "input": [
+          "notanumber",
+          "ff0000",
+          "00ff00"
+        ],
+        "output": true
+      }
+    ]
+  },
+  "cardColors": [
+    {
+      "input": {
+        "theme": "default"
+      },
+      "output": {
+        "titleColor": "#2f80ed",
+        "iconColor": "#4c71f2",
+        "textColor": "#434d58",
+        "bgColor": "#fffefe",
+        "borderColor": "#e4e2e2",
+        "ringColor": "#2f80ed"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "dark"
+      },
+      "output": {
+        "titleColor": "#fff",
+        "iconColor": "#79ff97",
+        "textColor": "#9f9f9f",
+        "bgColor": "#151515",
+        "borderColor": "#e4e2e2",
+        "ringColor": "#fff"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "radical"
+      },
+      "output": {
+        "titleColor": "#fe428e",
+        "iconColor": "#f8d847",
+        "textColor": "#a9fef7",
+        "bgColor": "#141321",
+        "borderColor": "#e4e2e2",
+        "ringColor": "#fe428e"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "ambient_gradient"
+      },
+      "output": {
+        "titleColor": "#ffffff",
+        "iconColor": "#ffffff",
+        "textColor": "#ffffff",
+        "bgColor": [
+          "35",
+          "4158d0",
+          "c850c0",
+          "ffcc70"
+        ],
+        "borderColor": "#e4e2e2",
+        "ringColor": "#ffffff"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "default",
+        "title_color": "ff0000",
+        "bg_color": "45,ff0000,00ff00",
+        "ring_color": "00ff00"
+      },
+      "output": {
+        "titleColor": "#ff0000",
+        "iconColor": "#4c71f2",
+        "textColor": "#434d58",
+        "bgColor": [
+          "45",
+          "ff0000",
+          "00ff00"
+        ],
+        "borderColor": "#e4e2e2",
+        "ringColor": "#00ff00"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "dark",
+        "title_color": "invalid",
+        "border_color": "123456"
+      },
+      "output": {
+        "titleColor": "#2f80ed",
+        "iconColor": "#79ff97",
+        "textColor": "#9f9f9f",
+        "bgColor": "#151515",
+        "borderColor": "#123456",
+        "ringColor": "#2f80ed"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "transparent"
+      },
+      "output": {
+        "titleColor": "#006AFF",
+        "iconColor": "#0579C3",
+        "textColor": "#417E87",
+        "bgColor": "#ffffff00",
+        "borderColor": "#e4e2e2",
+        "ringColor": "#006AFF"
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "theme": "default",
+        "title_color": "35,ff0000,00ff00"
+      },
+      "output": null,
+      "error": "Unexpected behavior, all colors except background should be string."
+    },
+    {
+      "input": {
+        "theme": "nonexistent_theme_xyz"
+      },
+      "output": null,
+      "error": "Cannot use 'in' operator to search for 'border_color' in undefined"
+    }
+  ],
+  "resolveCacheSeconds": [
+    {
+      "requested": 0,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 7200
+    },
+    {
+      "requested": -1,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 7200
+    },
+    {
+      "requested": 100,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 7200
+    },
+    {
+      "requested": 50000,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 50000
+    },
+    {
+      "requested": 999999,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 86400
+    },
+    {
+      "requested": null,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": null,
+      "output": 14400
+    },
+    {
+      "requested": 50000,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": "3600",
+      "output": 3600
+    },
+    {
+      "requested": 50000,
+      "def": 14400,
+      "min": 7200,
+      "max": 86400,
+      "envCacheSeconds": "0",
+      "output": 0
+    }
+  ]
+}
