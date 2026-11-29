@@ -876,11 +876,25 @@ async fn wakatime_api_domain_allowlist_blocks_disallowed_and_allows_configured_d
         );
     }
 
-    // 2. Default config allows wakatime.com, wakatime.com/ (single trailing slash), and empty api_domain.
-    for allowed_query in [
-        "/api/wakatime?username=ffflabs&api_domain=wakatime.com",
-        "/api/wakatime?username=ffflabs&api_domain=wakatime.com/",
-        "/api/wakatime?username=ffflabs&api_domain=",
+    // 2. Default config allows wakatime.com, WAKATIME.COM (hostnames are case-insensitive),
+    //    wakatime.com/ (single trailing slash), and empty api_domain.
+    for (allowed_query, expected_url) in [
+        (
+            "/api/wakatime?username=ffflabs&api_domain=wakatime.com",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=WAKATIME.COM",
+            "https://WAKATIME.COM/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=wakatime.com/",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
     ] {
         let (app, reqs) = prod_app(vec![ok_json(&sample_wakatime_json())]);
         let (status, headers, body) = send_get(app, allowed_query).await;
@@ -889,10 +903,7 @@ async fn wakatime_api_domain_allowlist_blocks_disallowed_and_allows_configured_d
         assert!(body.contains("WakaTime Stats"));
         let recorded = reqs.lock().expect("reqs lock");
         assert_eq!(recorded.len(), 1);
-        assert_eq!(
-            recorded[0].url,
-            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true"
-        );
+        assert_eq!(recorded[0].url, expected_url);
     }
 
     // 3. Operator-added domains via WAKATIME_API_DOMAINS work (including host:port and trailing slash)

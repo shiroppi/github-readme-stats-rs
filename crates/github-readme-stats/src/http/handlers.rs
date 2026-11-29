@@ -445,7 +445,7 @@ pub(crate) async fn wakatime_handler(
         .config
         .wakatime_api_domains
         .iter()
-        .any(|allowed| allowed == normalized_domain)
+        .any(|allowed| allowed.eq_ignore_ascii_case(normalized_domain))
     {
         let err = CardError::custom(ErrorKind::InvalidApiDomain, "api_domain is not allowed", None);
         let cache = error_cache_headers(&state.config);
