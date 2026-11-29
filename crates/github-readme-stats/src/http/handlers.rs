@@ -19,10 +19,11 @@ use crate::cards::{
     WakatimeDisplayFormat, WakatimeLayout,
 };
 use crate::config::{
-    AccessDecision, AccessTarget, CacheHeaders, StatusCacheOutcome, cache_ttl, card_cache_headers,
-    error_cache_headers, guard_access, resolve_cache_seconds, status_cache_headers,
+    AccessDecision, AccessTarget, CacheHeaders, DEFAULT_WAKATIME_API_DOMAIN, StatusCacheOutcome,
+    cache_ttl, card_cache_headers, error_cache_headers, guard_access, resolve_cache_seconds,
+    status_cache_headers,
 };
-use crate::error::CardError;
+use crate::error::{CardError, ErrorKind};
 use crate::fetchers::gist::fetch_gist;
 use crate::fetchers::repo::fetch_repo;
 use crate::fetchers::stats::{FetchStatsRequest, fetch_stats};
@@ -435,6 +436,23 @@ pub(crate) async fn wakatime_handler(
     };
 
     let api_domain = query.get_single("api_domain");
+    let normalized_domain = api_domain
+        .filter(|d| !d.is_empty())
+        .map_or(DEFAULT_WAKATIME_API_DOMAIN, |d| {
+            d.strip_suffix('/').unwrap_or(d)
+        });
+    if !state
+        .config
+        .wakatime_api_domains
+        .iter()
+        .any(|allowed| allowed.eq_ignore_ascii_case(normalized_domain))
+    {
+        let err = CardError::custom(ErrorKind::InvalidApiDomain, "api_domain is not allowed", None);
+        let cache = error_cache_headers(&state.config);
+        let svg = render_card_error_svg(&err, query.error_color_overrides());
+        return svg_response(svg, Some(&cache));
+    }
+
     let waka_stats =
         match fetch_wakatime_stats(state.http_client.as_ref(), username, api_domain).await {
             Ok(data) => data,
@@ -624,7 +642,6 @@ mod tests {
     use tower::ServiceExt as _;
 
     use crate::config::{ApiToken, AppConfig, NamedPat, RuntimeMode};
-    use crate::error::ErrorKind;
     use crate::fetchers::http::{BoxFuture, HttpClient, HttpRequest, HttpResponse};
     use crate::http::{ROOT_REDIRECT_URL, build_router};
 

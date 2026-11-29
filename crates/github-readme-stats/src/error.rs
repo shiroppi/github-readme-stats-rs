@@ -62,6 +62,8 @@ pub enum ErrorKind {
     EmptyEmojiInput,
     /// Negative or out-of-range byte size passed to `format_bytes`.
     InvalidByteSize,
+    /// Requested `WakaTime` `api_domain` is not in the configured allowlist.
+    InvalidApiDomain,
     /// Network or transport error from upstream HTTP client.
     HttpTransport,
     /// Response JSON deserialization error from upstream API.

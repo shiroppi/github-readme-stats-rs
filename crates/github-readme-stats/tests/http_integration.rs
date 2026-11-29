@@ -330,7 +330,15 @@ async fn happy_paths_and_options_across_all_five_card_endpoints() {
     assert!(body.contains("250.0 B"));
 
     // /api/wakatime
-    let (app, reqs) = prod_app(vec![ok_json(&sample_wakatime_json())]);
+    let (app, reqs) = app_with_config(
+        AppConfig {
+            pats: default_pats(),
+            wakatime_api_domains: vec!["wakatime.com".to_owned(), "custom.waka.dev".to_owned()],
+            runtime_mode: RuntimeMode::Production,
+            ..AppConfig::default()
+        },
+        vec![ok_json(&sample_wakatime_json())],
+    );
     let (status, headers, body) = send_get(
         app,
         "/api/wakatime?username=ffflabs&layout=compact&display_format=percent&api_domain=custom.waka.dev/",
@@ -835,4 +843,118 @@ async fn svg_responses_include_csp_and_nosniff_headers_and_neutralize_query_payl
         );
         assert_eq!(headers[X_CONTENT_TYPE_OPTIONS], "nosniff", "route {route}");
     }
+}
+
+#[tokio::test]
+async fn wakatime_api_domain_allowlist_blocks_disallowed_and_allows_configured_domains() {
+    // 1. Default config rejects non-allowlisted domains with an error card and zero upstream calls.
+    for disallowed in [
+        "evil.example",
+        "169.254.169.254",
+        "wakatime.com//",
+        "wakatime.com:8443",
+        "wakatime.com/path",
+        "/",
+    ] {
+        let (app, reqs) = prod_app(vec![ok_json(&sample_wakatime_json())]);
+        let (status, headers, body) = send_get(
+            app,
+            &format!("/api/wakatime?username=ffflabs&api_domain={disallowed}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers[CONTENT_TYPE], "image/svg+xml");
+        assert_eq!(
+            headers[CACHE_CONTROL],
+            "max-age=600, s-maxage=600, stale-while-revalidate=86400"
+        );
+        assert!(body.contains("api_domain is not allowed"));
+        let recorded = reqs.lock().expect("reqs lock");
+        assert!(
+            recorded.is_empty(),
+            "disallowed api_domain {disallowed:?} must not trigger any upstream request"
+        );
+    }
+
+    // 2. Default config allows wakatime.com, WAKATIME.COM (hostnames are case-insensitive),
+    //    wakatime.com/ (single trailing slash), and empty api_domain.
+    for (allowed_query, expected_url) in [
+        (
+            "/api/wakatime?username=ffflabs&api_domain=wakatime.com",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=WAKATIME.COM",
+            "https://WAKATIME.COM/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=wakatime.com/",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+        (
+            "/api/wakatime?username=ffflabs&api_domain=",
+            "https://wakatime.com/api/v1/users/ffflabs/stats?is_including_today=true",
+        ),
+    ] {
+        let (app, reqs) = prod_app(vec![ok_json(&sample_wakatime_json())]);
+        let (status, headers, body) = send_get(app, allowed_query).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers[CONTENT_TYPE], "image/svg+xml");
+        assert!(body.contains("WakaTime Stats"));
+        let recorded = reqs.lock().expect("reqs lock");
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0].url, expected_url);
+    }
+
+    // 3. Operator-added domains via WAKATIME_API_DOMAINS work (including host:port and trailing slash)
+    //    while unlisted domains remain blocked without making upstream calls.
+    let custom_cfg = AppConfig::from_env_iter([(
+        "WAKATIME_API_DOMAINS",
+        "wakatime.com,wakapi.dev,waka.internal:8443",
+    )]);
+
+    let (app, reqs) = app_with_config(custom_cfg.clone(), vec![ok_json(&sample_wakatime_json())]);
+    let (status, _, body) = send_get(app, "/api/wakatime?username=ffflabs&api_domain=wakapi.dev").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("WakaTime Stats"));
+    {
+        let recorded = reqs.lock().expect("reqs lock");
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(
+            recorded[0].url,
+            "https://wakapi.dev/api/v1/users/ffflabs/stats?is_including_today=true"
+        );
+    }
+
+    let (app, reqs) = app_with_config(custom_cfg.clone(), vec![ok_json(&sample_wakatime_json())]);
+    let (status, _, body) = send_get(
+        app,
+        "/api/wakatime?username=ffflabs&api_domain=waka.internal:8443/",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("WakaTime Stats"));
+    {
+        let recorded = reqs.lock().expect("reqs lock");
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(
+            recorded[0].url,
+            "https://waka.internal:8443/api/v1/users/ffflabs/stats?is_including_today=true"
+        );
+    }
+
+    let (app, reqs) = app_with_config(custom_cfg, vec![ok_json(&sample_wakatime_json())]);
+    let (status, _, body) =
+        send_get(app, "/api/wakatime?username=ffflabs&api_domain=not-listed.dev").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("api_domain is not allowed"));
+    assert!(reqs.lock().expect("reqs lock").is_empty());
+
+    // 4. Operator allowlist omitting wakatime.com also blocks omitted api_domain (which normalizes to wakatime.com).
+    let custom_only_cfg = AppConfig::from_env_iter([("WAKATIME_API_DOMAINS", "wakapi.dev")]);
+    let (app, reqs) = app_with_config(custom_only_cfg, vec![ok_json(&sample_wakatime_json())]);
+    let (status, _, body) = send_get(app, "/api/wakatime?username=ffflabs").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("api_domain is not allowed"));
+    assert!(reqs.lock().expect("reqs lock").is_empty());
 }
