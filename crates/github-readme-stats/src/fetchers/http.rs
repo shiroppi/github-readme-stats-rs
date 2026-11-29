@@ -2,11 +2,21 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::time::Duration;
 
-use crate::error::CardError;
+use crate::error::{CardError, ErrorKind};
 
 /// Canonical GitHub GraphQL API endpoint.
 pub(crate) const GITHUB_GRAPHQL_URL: &str = "https://api.github.com/graphql";
+
+/// Connect timeout enforced on upstream HTTP requests (2 seconds).
+const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Overall per-request timeout enforced on upstream HTTP requests (5 seconds).
+const UPSTREAM_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Maximum upstream HTTP response body size read into memory (5 MiB).
+const MAX_UPSTREAM_RESPONSE_BYTES: usize = 5 * 1024 * 1024;
 
 /// Outgoing HTTP request descriptor passed through [`HttpClient::send`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,13 +63,17 @@ pub struct ReqwestHttpClient {
 }
 
 impl ReqwestHttpClient {
-    /// Creates a new client with default `reqwest` TLS configuration and User-Agent.
+    /// Creates a new client with bounded timeouts, redirects disabled,
+    /// default `reqwest` TLS configuration, and User-Agent.
     ///
     /// # Errors
     /// Returns [`CardError`] if building the underlying `reqwest::Client` fails.
     pub fn new() -> Result<Self, CardError> {
         let client = reqwest::Client::builder()
             .user_agent("github-readme-stats-rs")
+            .connect_timeout(UPSTREAM_CONNECT_TIMEOUT)
+            .timeout(UPSTREAM_REQUEST_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(CardError::from_reqwest)?;
         Ok(Self { client })
@@ -69,6 +83,83 @@ impl ReqwestHttpClient {
     pub fn from_client(client: reqwest::Client) -> Self {
         Self { client }
     }
+}
+
+/// Builds a transport [`CardError`] when an upstream response body exceeds `max_bytes`.
+fn response_too_large_error(max_bytes: usize) -> CardError {
+    CardError::custom(
+        ErrorKind::HttpTransport,
+        format!("upstream response body exceeds maximum size of {max_bytes} bytes"),
+        None,
+    )
+}
+
+/// Async source of response body chunks for [`read_body_capped`].
+trait BodyChunkSource {
+    /// Advertised `Content-Length`, if present.
+    fn content_length(&self) -> Option<u64>;
+
+    /// Reads the next chunk and passes its slice to `on_chunk`.
+    /// Returns `Ok(true)` when a chunk was yielded, or `Ok(false)` at EOF.
+    fn next_chunk_with<F>(
+        &mut self,
+        on_chunk: F,
+    ) -> impl Future<Output = Result<bool, CardError>> + Send
+    where
+        F: FnOnce(&[u8]) -> Result<(), CardError> + Send;
+}
+
+impl BodyChunkSource for reqwest::Response {
+    fn content_length(&self) -> Option<u64> {
+        Self::content_length(self)
+    }
+
+    async fn next_chunk_with<F>(&mut self, on_chunk: F) -> Result<bool, CardError>
+    where
+        F: FnOnce(&[u8]) -> Result<(), CardError> + Send,
+    {
+        let Some(chunk) = self.chunk().await.map_err(CardError::from_reqwest)? else {
+            return Ok(false);
+        };
+        on_chunk(&chunk)?;
+        Ok(true)
+    }
+}
+
+/// Reads an async sequence of byte chunks into a UTF-8 [`String`], enforcing
+/// `max_bytes` both upfront (via optional `content_length`) and incrementally
+/// per chunk.
+async fn read_body_capped<S: BodyChunkSource>(
+    mut source: S,
+    max_bytes: usize,
+) -> Result<String, CardError> {
+    let max_bytes_u64 = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    if let Some(len) = source.content_length()
+        && len > max_bytes_u64
+    {
+        return Err(response_too_large_error(max_bytes));
+    }
+
+    let mut buf = Vec::new();
+    while source
+        .next_chunk_with(|chunk| {
+            if chunk.len() > max_bytes.saturating_sub(buf.len()) {
+                return Err(response_too_large_error(max_bytes));
+            }
+            buf.extend_from_slice(chunk);
+            Ok(())
+        })
+        .await?
+    {}
+
+    String::from_utf8(buf).map_err(|err| {
+        CardError::with_source(
+            ErrorKind::UpstreamDecode,
+            format!("upstream response body is not valid UTF-8: {err}"),
+            None,
+            err,
+        )
+    })
 }
 
 impl HttpClient for ReqwestHttpClient {
@@ -85,7 +176,7 @@ impl HttpClient for ReqwestHttpClient {
             let response = builder.send().await.map_err(CardError::from_reqwest)?;
             let status = response.status();
             let status_text = status.canonical_reason().unwrap_or("").to_owned();
-            let body = response.text().await.map_err(CardError::from_reqwest)?;
+            let body = read_body_capped(response, MAX_UPSTREAM_RESPONSE_BYTES).await?;
 
             Ok(HttpResponse {
                 status: status.as_u16(),
@@ -119,10 +210,51 @@ pub(crate) fn github_graphql_request(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
     use super::*;
+
+    struct InMemoryChunks {
+        content_length: Option<u64>,
+        chunks: std::vec::IntoIter<Vec<u8>>,
+        reads: Arc<AtomicUsize>,
+    }
+
+    impl InMemoryChunks {
+        fn new(content_length: Option<u64>, chunks: Vec<Vec<u8>>) -> (Self, Arc<AtomicUsize>) {
+            let reads = Arc::new(AtomicUsize::new(0));
+            (
+                Self {
+                    content_length,
+                    chunks: chunks.into_iter(),
+                    reads: Arc::clone(&reads),
+                },
+                reads,
+            )
+        }
+    }
+
+    impl BodyChunkSource for InMemoryChunks {
+        fn content_length(&self) -> Option<u64> {
+            self.content_length
+        }
+
+        async fn next_chunk_with<F>(&mut self, on_chunk: F) -> Result<bool, CardError>
+        where
+            F: FnOnce(&[u8]) -> Result<(), CardError> + Send,
+        {
+            self.reads.fetch_add(1, Ordering::SeqCst);
+            let Some(chunk) = self.chunks.next() else {
+                return Ok(false);
+            };
+            on_chunk(&chunk)?;
+            Ok(true)
+        }
+    }
 
     #[test]
     fn github_graphql_request_builds_expected_post_request() {
@@ -189,5 +321,156 @@ mod tests {
         assert_eq!(res.status, 401);
         assert_eq!(res.status_text, "Unauthorized");
         assert_eq!(res.body, r#"{"message":"Bad credentials"}"#);
+    }
+
+    #[tokio::test]
+    async fn read_body_capped_accepts_body_at_exact_cap() {
+        let (source, _) = InMemoryChunks::new(Some(11), vec![b"hello ".to_vec(), b"world".to_vec()]);
+        let body = read_body_capped(source, 11).await.unwrap();
+        assert_eq!(body, "hello world");
+    }
+
+    #[tokio::test]
+    async fn read_body_capped_errors_when_chunks_exceed_cap_and_stops_reading() {
+        let (source, reads) = InMemoryChunks::new(
+            None,
+            vec![b"abcd".to_vec(), b"efgh".to_vec(), b"ijkl".to_vec()],
+        );
+        let err = read_body_capped(source, 7).await.unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::HttpTransport);
+        assert!(err.message().contains("exceeds maximum size of 7 bytes"));
+        assert_eq!(reads.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn read_body_capped_short_circuits_when_content_length_exceeds_cap() {
+        let (source, reads) = InMemoryChunks::new(Some(8), vec![b"a".to_vec()]);
+        let err = read_body_capped(source, 7).await.unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::HttpTransport);
+        assert!(err.message().contains("exceeds maximum size of 7 bytes"));
+        assert_eq!(reads.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn read_body_capped_errors_on_invalid_utf8() {
+        let (source, _) = InMemoryChunks::new(Some(2), vec![vec![0xFF, 0xFE]]);
+        let err = read_body_capped(source, 16).await.unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::UpstreamDecode);
+        assert!(err.message().contains("not valid UTF-8"));
+    }
+
+    #[tokio::test]
+    async fn reqwest_http_client_rejects_response_exceeding_cap_via_content_length() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0_u8; 2048];
+            let _ = socket.read(&mut buf).await;
+
+            let advertised_len = MAX_UPSTREAM_RESPONSE_BYTES + 1;
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {advertised_len}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = socket.write_all(reply.as_bytes()).await;
+        });
+
+        let client = ReqwestHttpClient::new().unwrap();
+        let err = client
+            .send(HttpRequest {
+                method: http::Method::GET,
+                url: format!("http://{addr}/oversized"),
+                headers: Vec::new(),
+                body: None,
+            })
+            .await
+            .unwrap_err();
+
+        server.await.unwrap();
+        assert_eq!(err.kind(), ErrorKind::HttpTransport);
+        assert!(err.message().contains("exceeds maximum size"));
+    }
+
+    #[tokio::test]
+    async fn reqwest_http_client_rejects_chunked_response_exceeding_cap() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0_u8; 2048];
+            let _ = socket.read(&mut buf).await;
+
+            let headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            if socket.write_all(headers.as_bytes()).await.is_err() {
+                return;
+            }
+
+            let chunk_size = 64 * 1024;
+            let chunk_header = format!("{chunk_size:x}\r\n");
+            let chunk_payload = vec![b'a'; chunk_size];
+            let chunks_needed = (MAX_UPSTREAM_RESPONSE_BYTES / chunk_size) + 2;
+            for _ in 0..chunks_needed {
+                if socket.write_all(chunk_header.as_bytes()).await.is_err()
+                    || socket.write_all(&chunk_payload).await.is_err()
+                    || socket.write_all(b"\r\n").await.is_err()
+                {
+                    return;
+                }
+            }
+            let _ = socket.write_all(b"0\r\n\r\n").await;
+        });
+
+        let client = ReqwestHttpClient::new().unwrap();
+        let err = client
+            .send(HttpRequest {
+                method: http::Method::GET,
+                url: format!("http://{addr}/chunked-oversized"),
+                headers: Vec::new(),
+                body: None,
+            })
+            .await
+            .unwrap_err();
+
+        server.await.unwrap();
+        assert_eq!(err.kind(), ErrorKind::HttpTransport);
+        assert!(err.message().contains("exceeds maximum size"));
+    }
+
+    #[tokio::test]
+    async fn reqwest_http_client_does_not_follow_redirects() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0_u8; 2048];
+            let _ = socket.read(&mut buf).await;
+
+            let reply = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://{addr}/target\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            socket.write_all(reply.as_bytes()).await.unwrap();
+        });
+
+        let client = ReqwestHttpClient::new().unwrap();
+        let res = client
+            .send(HttpRequest {
+                method: http::Method::GET,
+                url: format!("http://{addr}/start"),
+                headers: Vec::new(),
+                body: None,
+            })
+            .await
+            .unwrap();
+
+        server.await.unwrap();
+        assert_eq!(res.status, 302);
+        assert_eq!(res.status_text, "Found");
+        assert_eq!(res.body, "");
     }
 }
