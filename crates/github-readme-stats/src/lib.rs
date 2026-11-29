@@ -61,9 +61,9 @@ pub use crate::fetchers::top_languages::{
 pub use crate::fetchers::wakatime::{WakatimeData, WakatimeLanguage, fetch_wakatime_stats};
 pub use crate::fmt::{
     Background, CardColors, ColorOverrides, chunk_array, clamp_value, date_diff_minutes,
-    encode_html, format_bytes, format_js_number, is_valid_gradient, is_valid_hex_color,
-    js_to_fixed, k_formatter, lowercase_trim, measure_text, parse_array, parse_boolean,
-    parse_emojis, parse_js_int, resolve_card_colors, wrap_text_multiline,
+    encode_attribute, encode_html, format_bytes, format_js_number, is_valid_gradient,
+    is_valid_hex_color, js_to_fixed, k_formatter, lowercase_trim, measure_text, parse_array,
+    parse_boolean, parse_emojis, parse_js_int, resolve_card_colors, wrap_text_multiline,
 };
 pub use crate::http::{AppState, ROOT_REDIRECT_URL, build_router};
 pub use crate::rank::{Rank, RankInput, calculate_rank};

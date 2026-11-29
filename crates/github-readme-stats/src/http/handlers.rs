@@ -1,7 +1,9 @@
 //! HTTP endpoint handlers mirroring `api/*.js` and `api/status/*.js`.
 
 use axum::extract::{RawQuery, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, EXPIRES, PRAGMA};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, EXPIRES, PRAGMA, X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
@@ -35,12 +37,16 @@ use crate::http::query::QueryParams;
 use crate::svg::{ErrorRenderOptions, render_card_error, render_error};
 
 const SVG_CONTENT_TYPE: &str = "image/svg+xml";
+const SVG_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+const NOSNIFF: &str = "nosniff";
 const JSON_CONTENT_TYPE: &str = "application/json";
 
-/// Builds an HTTP 200 response with `Content-Type: image/svg+xml` and optional cache headers.
+/// Builds an HTTP 200 response with `Content-Type: image/svg+xml`, security headers, and optional cache headers.
 fn svg_response(body: String, cache: Option<&CacheHeaders>) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static(SVG_CONTENT_TYPE));
+    headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(SVG_CSP));
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static(NOSNIFF));
     if let Some(cache) = cache {
         apply_cache_headers(&mut headers, cache);
     }

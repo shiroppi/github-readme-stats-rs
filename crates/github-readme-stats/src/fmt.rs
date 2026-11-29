@@ -68,9 +68,22 @@ pub fn is_valid_hex_color(hex_color: &str) -> bool {
     matches!(hex_color.len(), 3 | 4 | 6 | 8) && hex_color.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Checks whether comma-split parts form a valid gradient (`colors.len() > 2` and stops are valid hex).
+/// Checks whether comma-split parts form a valid gradient (`colors.len() > 2`, finite numeric
+/// angle in `colors[0]`, and all stops are valid hex).
 pub fn is_valid_gradient(colors: &[&str]) -> bool {
-    colors.len() > 2 && colors[1..].iter().all(|c| is_valid_hex_color(c))
+    colors.len() > 2
+        && colors[0].parse::<f64>().is_ok_and(f64::is_finite)
+        && colors[1..].iter().all(|c| is_valid_hex_color(c))
+}
+
+/// Validates a `#hex` color string (leading `#` followed by 3, 4, 6, or 8 hex digits)
+/// using [`is_valid_hex_color`], returning `fallback` when invalid.
+pub(crate) fn sanitize_hex_color<'a>(color: &'a str, fallback: &'a str) -> &'a str {
+    if color.strip_prefix('#').is_some_and(is_valid_hex_color) {
+        color
+    } else {
+        fallback
+    }
 }
 
 /// Internal representation of JS `fallbackColor(color, fallback)` returning either a `#hex` string
@@ -216,6 +229,60 @@ pub fn encode_html(input: &str) -> String {
         let next_is_hash = chars.peek() == Some(&'#');
         let should_encode =
             !next_is_hash && matches!(ch, '<' | '>' | '&' | '\u{00A0}'..='\u{9999}');
+        if should_encode {
+            let code = u32::from(ch);
+            let _ = write!(out, "&#{code};");
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// Encodes HTML/XML markup characters (`<`, `>`, `&` not followed by `#`) while preserving
+/// non-ASCII UTF-8 text (e.g. localized accessibility descriptions), removing `\u{0008}`.
+pub(crate) fn encode_xml_text(input: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{0008}' {
+            continue;
+        }
+        let next_is_hash = chars.peek() == Some(&'#');
+        let should_encode = match ch {
+            '<' | '>' => true,
+            '&' => !next_is_hash,
+            _ => false,
+        };
+        if should_encode {
+            let code = u32::from(ch);
+            let _ = write!(out, "&#{code};");
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// Encodes HTML-sensitive characters and attribute quotes (`"`, `'`) for safe insertion into
+/// quoted SVG/HTML attribute values.
+pub fn encode_attribute(input: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{0008}' {
+            continue;
+        }
+        let next_is_hash = chars.peek() == Some(&'#');
+        let should_encode = match ch {
+            '"' | '\'' | '<' | '>' => true,
+            '&' | '\u{00A0}'..='\u{9999}' => !next_is_hash,
+            _ => false,
+        };
         if should_encode {
             let code = u32::from(ch);
             let _ = write!(out, "&#{code};");
@@ -1058,7 +1125,10 @@ mod tests {
     #[test]
     fn test_is_valid_gradient() {
         assert!(is_valid_gradient(&["35", "fff", "000"]));
-        assert!(is_valid_gradient(&["invalid", "fff", "000"]));
+        assert!(is_valid_gradient(&["-45.5", "fff", "000"]));
+        assert!(!is_valid_gradient(&["invalid", "fff", "000"]));
+        assert!(!is_valid_gradient(&["NaN", "fff", "000"]));
+        assert!(!is_valid_gradient(&["Infinity", "fff", "000"]));
         assert!(!is_valid_gradient(&["35", "fff"]));
         assert!(!is_valid_gradient(&["35", "fff", "zzz"]));
     }
@@ -1078,6 +1148,35 @@ mod tests {
             encode_html(&encode_html("<html>&foo")),
             "&#60;html&#62;&#38;foo"
         );
+    }
+
+    #[test]
+    fn test_encode_attribute_and_xml_text() {
+        assert_eq!(
+            encode_attribute(r#"Rust" onmouseover='alert(1)' <tag>&foo"#),
+            "Rust&#34; onmouseover=&#39;alert(1)&#39; &#60;tag&#62;&#38;foo"
+        );
+        assert_eq!(encode_attribute("TypeScript"), "TypeScript");
+        assert_eq!(encode_attribute("C++"), "C++");
+        assert_eq!(encode_attribute("C#"), "C#");
+
+        assert_eq!(
+            encode_xml_text("スターされた数: 100 & <script>"),
+            "スターされた数: 100 &#38; &#60;script&#62;"
+        );
+        assert_eq!(
+            sanitize_hex_color("#3572A5", "#858585"),
+            "#3572A5"
+        );
+        assert_eq!(
+            sanitize_hex_color("#333", "#858585"),
+            "#333"
+        );
+        assert_eq!(
+            sanitize_hex_color(r##"#fff"/><script>alert(1)</script>"##, "#858585"),
+            "#858585"
+        );
+        assert_eq!(sanitize_hex_color("fff", "#858585"), "#858585");
     }
 
     #[test]

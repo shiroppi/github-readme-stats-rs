@@ -5,7 +5,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use axum::body::to_bytes;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, EXPIRES, LOCATION, PRAGMA};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, EXPIRES, LOCATION, PRAGMA,
+    X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt as _;
 
@@ -768,4 +771,68 @@ async fn status_endpoints_cover_up_and_pat_info_with_sorted_details() {
     assert_eq!(headers[CONTENT_TYPE], "application/json");
     assert_eq!(headers[CACHE_CONTROL], "no-store");
     assert_eq!(body, "Something went wrong: Network Error");
+}
+
+const EXPECTED_SVG_CSP: &str =
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+
+#[tokio::test]
+async fn svg_responses_include_csp_and_nosniff_headers_and_neutralize_query_payloads() {
+    // 1. Happy-path SVG card responses carry CSP and X-Content-Type-Options headers.
+    let (app, _) = prod_app(vec![ok_json(&sample_stats_graphql())]);
+    let (status, headers, body) = send_get(
+        app,
+        "/api?username=anuraghazra&border_radius=4.5%22%2F%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E&bg_color=%22%2F%3E%3Cscript%3Ealert(2)%3C%2Fscript%3E,ff0000,00ff00",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[CONTENT_TYPE], "image/svg+xml");
+    assert_eq!(headers[CONTENT_SECURITY_POLICY], EXPECTED_SVG_CSP);
+    assert_eq!(headers[X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert!(body.contains(r#"rx="4.5""#));
+    assert!(!body.contains("<script>"));
+
+    // 2. Error SVG responses also carry CSP and X-Content-Type-Options headers and neutralize bg_color angle.
+    let (app, _) = prod_app(vec![]);
+    let (status, headers, body) = send_get(
+        app,
+        "/api?bg_color=%22%2F%3E%3Cscript%3Ealert(2)%3C%2Fscript%3E,ff0000,00ff00",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[CONTENT_TYPE], "image/svg+xml");
+    assert_eq!(headers[CONTENT_SECURITY_POLICY], EXPECTED_SVG_CSP);
+    assert_eq!(headers[X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert!(!body.contains("<script>"));
+    assert!(body.contains("Missing params"));
+
+    // 3. Other card endpoints (pin, top-langs, wakatime, gist) also carry the security headers.
+    for (route, resp) in [
+        (
+            "/api/pin?username=anuraghazra&repo=convoychat",
+            ok_json(&sample_repo_graphql()),
+        ),
+        (
+            "/api/top-langs?username=anuraghazra",
+            ok_json(&sample_top_langs_graphql()),
+        ),
+        (
+            "/api/wakatime?username=ffflabs",
+            ok_json(&sample_wakatime_json()),
+        ),
+        (
+            "/api/gist?id=bbfce31e0217a3689c8d961a356cb10d",
+            ok_json(&sample_gist_graphql()),
+        ),
+    ] {
+        let (app, _) = prod_app(vec![resp]);
+        let (status, headers, _) = send_get(app, route).await;
+        assert_eq!(status, StatusCode::OK, "route {route}");
+        assert_eq!(headers[CONTENT_TYPE], "image/svg+xml", "route {route}");
+        assert_eq!(
+            headers[CONTENT_SECURITY_POLICY], EXPECTED_SVG_CSP,
+            "route {route}"
+        );
+        assert_eq!(headers[X_CONTENT_TYPE_OPTIONS], "nosniff", "route {route}");
+    }
 }

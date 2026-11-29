@@ -59,6 +59,11 @@ pub fn flex_layout(args: &FlexLayoutArgs<'_>) -> Vec<String> {
 
 /// Renders the primary programming language dot and label (`createLanguageNode`).
 pub fn create_language_node(lang_name: &str, lang_color: &str) -> String {
+    let lang_color = crate::fmt::sanitize_hex_color(
+        lang_color,
+        crate::assets::languages::DEFAULT_LANGUAGE_COLOR,
+    );
+    let lang_name = crate::fmt::encode_html(lang_name);
     format!(
         "\n    <g data-testid=\"primary-lang\">\n      <circle data-testid=\"lang-color\" cx=\"0\" cy=\"-5\" r=\"6\" fill=\"{lang_color}\" />\n      <text data-testid=\"lang-name\" class=\"gray\" x=\"15\">{lang_name}</text>\n    </g>\n    "
     )
@@ -90,8 +95,14 @@ pub fn create_progress_node(args: &ProgressNodeArgs<'_>) -> String {
     let width = crate::fmt::format_js_number(args.width);
     let x = crate::fmt::format_js_number(args.x);
     let y = crate::fmt::format_js_number(args.y);
-    let color = args.color;
-    let bg = args.progress_bar_background_color;
+    let color = crate::fmt::sanitize_hex_color(
+        args.color,
+        crate::assets::languages::DEFAULT_LANGUAGE_COLOR,
+    );
+    let bg = crate::fmt::sanitize_hex_color(
+        args.progress_bar_background_color,
+        crate::assets::languages::DEFAULT_LANGUAGE_COLOR,
+    );
     let delay = args.delay_ms;
 
     format!(
@@ -181,11 +192,16 @@ pub fn render_error(
     let text_color = &resolved.text_color;
     let border_color = &resolved.border_color;
     let encoded_message = crate::fmt::encode_html(message);
+    let encoded_secondary_message = secondary_message
+        .split("&amp;")
+        .map(crate::fmt::encode_html)
+        .collect::<Vec<_>>()
+        .join("&amp;");
     let inner_width = crate::fmt::format_js_number(ERROR_CARD_WIDTH - 1.0);
     let card_width = crate::fmt::format_js_number(ERROR_CARD_WIDTH);
 
     Ok(format!(
-        "\n    <svg width=\"{card_width}\"  height=\"120\" viewBox=\"0 0 {card_width} 120\" fill=\"{bg_color_str}\" xmlns=\"http://www.w3.org/2000/svg\">\n    <style>\n    .text {{ font: 600 16px 'Segoe UI', Ubuntu, Sans-Serif; fill: {title_color} }}\n    .small {{ font: 600 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: {text_color} }}\n    .gray {{ fill: #858585 }}\n    </style>\n    <rect x=\"0.5\" y=\"0.5\" width=\"{inner_width}\" height=\"99%\" rx=\"4.5\" fill=\"{bg_color_str}\" stroke=\"{border_color}\"/>\n    <text x=\"25\" y=\"45\" class=\"text\">Something went wrong!{repo_link_suffix}</text>\n    <text data-testid=\"message\" x=\"25\" y=\"55\" class=\"text small\">\n      <tspan x=\"25\" dy=\"18\">{encoded_message}</tspan>\n      <tspan x=\"25\" dy=\"18\" class=\"gray\">{secondary_message}</tspan>\n    </text>\n    </svg>\n  "
+        "\n    <svg width=\"{card_width}\"  height=\"120\" viewBox=\"0 0 {card_width} 120\" fill=\"{bg_color_str}\" xmlns=\"http://www.w3.org/2000/svg\">\n    <style>\n    .text {{ font: 600 16px 'Segoe UI', Ubuntu, Sans-Serif; fill: {title_color} }}\n    .small {{ font: 600 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: {text_color} }}\n    .gray {{ fill: #858585 }}\n    </style>\n    <rect x=\"0.5\" y=\"0.5\" width=\"{inner_width}\" height=\"99%\" rx=\"4.5\" fill=\"{bg_color_str}\" stroke=\"{border_color}\"/>\n    <text x=\"25\" y=\"45\" class=\"text\">Something went wrong!{repo_link_suffix}</text>\n    <text data-testid=\"message\" x=\"25\" y=\"55\" class=\"text small\">\n      <tspan x=\"25\" dy=\"18\">{encoded_message}</tspan>\n      <tspan x=\"25\" dy=\"18\" class=\"gray\">{encoded_secondary_message}</tspan>\n    </text>\n    </svg>\n  "
     ))
 }
 
@@ -251,10 +267,14 @@ impl Card {
             Some(ct) => crate::fmt::encode_html(ct),
             None => crate::fmt::encode_html(default_title),
         };
+        let normalized_border_radius = border_radius
+            .filter(|v| v.parse::<f64>().is_ok_and(f64::is_finite))
+            .unwrap_or("4.5")
+            .to_owned();
         Self {
             width,
             height,
-            border_radius: border_radius.unwrap_or("4.5").to_owned(),
+            border_radius: normalized_border_radius,
             colors,
             title,
             css: String::new(),
@@ -403,8 +423,8 @@ impl Card {
         };
         let body_y_str = crate::fmt::format_js_number(body_y);
 
-        let a11y_title = &self.a11y_title;
-        let a11y_desc = &self.a11y_desc;
+        let a11y_title = crate::fmt::encode_html(&self.a11y_title);
+        let a11y_desc = crate::fmt::encode_xml_text(&self.a11y_desc);
         let title_color = &self.colors.title_color;
         let css = &self.css;
         let border_radius = &self.border_radius;
@@ -537,7 +557,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             svg,
-            "\n    <svg width=\"576.5\"  height=\"120\" viewBox=\"0 0 576.5 120\" fill=\"#fffefe\" xmlns=\"http://www.w3.org/2000/svg\">\n    <style>\n    .text { font: 600 16px 'Segoe UI', Ubuntu, Sans-Serif; fill: #2f80ed }\n    .small { font: 600 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: #434d58 }\n    .gray { fill: #858585 }\n    </style>\n    <rect x=\"0.5\" y=\"0.5\" width=\"575.5\" height=\"99%\" rx=\"4.5\" fill=\"#fffefe\" stroke=\"#e4e2e2\"/>\n    <text x=\"25\" y=\"45\" class=\"text\">Something went wrong! file an issue at https://tiny.one/readme-stats</text>\n    <text data-testid=\"message\" x=\"25\" y=\"55\" class=\"text small\">\n      <tspan x=\"25\" dy=\"18\">Msg &#60;1&#62;</tspan>\n      <tspan x=\"25\" dy=\"18\" class=\"gray\">Sec <2></tspan>\n    </text>\n    </svg>\n  "
+            "\n    <svg width=\"576.5\"  height=\"120\" viewBox=\"0 0 576.5 120\" fill=\"#fffefe\" xmlns=\"http://www.w3.org/2000/svg\">\n    <style>\n    .text { font: 600 16px 'Segoe UI', Ubuntu, Sans-Serif; fill: #2f80ed }\n    .small { font: 600 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: #434d58 }\n    .gray { fill: #858585 }\n    </style>\n    <rect x=\"0.5\" y=\"0.5\" width=\"575.5\" height=\"99%\" rx=\"4.5\" fill=\"#fffefe\" stroke=\"#e4e2e2\"/>\n    <text x=\"25\" y=\"45\" class=\"text\">Something went wrong! file an issue at https://tiny.one/readme-stats</text>\n    <text data-testid=\"message\" x=\"25\" y=\"55\" class=\"text small\">\n      <tspan x=\"25\" dy=\"18\">Msg &#60;1&#62;</tspan>\n      <tspan x=\"25\" dy=\"18\" class=\"gray\">Sec &#60;2&#62;</tspan>\n    </text>\n    </svg>\n  "
         );
 
         let grad_svg = render_error(
@@ -629,5 +649,108 @@ mod tests {
         let test_policy_svg = test_policy_card.render("");
         assert!(!test_policy_svg.contains("@keyframes scaleInAnimation"));
         assert!(!test_policy_svg.contains("@keyframes fadeInAnimation"));
+    }
+
+    #[test]
+    fn test_svg_injection_payloads_neutralized() {
+        // 1. border_radius injection payload falls back to "4.5" and strips <script>.
+        let br_card = Card::new(
+            300.0,
+            150.0,
+            Some(r#"4.5"/><script>alert(1)</script>"#),
+            test_colors(),
+            None,
+            "Title",
+            None,
+        );
+        assert_eq!(br_card.border_radius, "4.5");
+        let br_svg = br_card.render("");
+        assert!(br_svg.contains(r#"rx="4.5""#));
+        assert!(!br_svg.contains("<script>"));
+
+        // Non-finite numeric border_radius also falls back to "4.5".
+        let nan_card = Card::new(300.0, 150.0, Some("NaN"), test_colors(), None, "T", None);
+        assert_eq!(nan_card.border_radius, "4.5");
+        let inf_card = Card::new(
+            300.0,
+            150.0,
+            Some("Infinity"),
+            test_colors(),
+            None,
+            "T",
+            None,
+        );
+        assert_eq!(inf_card.border_radius, "4.5");
+
+        // 2. Gradient bg_color with script payload in angle falls back and emits no <script>.
+        let injected_bg = r##""/><script>alert(2)</script>,ff0000,00ff00"##;
+        let grad_colors = resolve_card_colors(&ColorOverrides {
+            bg_color: Some(injected_bg.to_owned()),
+            ..ColorOverrides::default()
+        })
+        .unwrap();
+        assert_eq!(
+            grad_colors.bg_color,
+            Background::Solid("#fffefe".to_owned())
+        );
+        let grad_card = Card::new(300.0, 150.0, None, grad_colors, None, "Title", None);
+        let grad_svg = grad_card.render("");
+        assert!(!grad_svg.contains("<script>"));
+        assert!(!grad_svg.contains("<linearGradient"));
+
+        let err_grad_svg = render_error(
+            "Err",
+            "",
+            &ErrorRenderOptions {
+                colors: ColorOverrides {
+                    bg_color: Some(injected_bg.to_owned()),
+                    ..ColorOverrides::default()
+                },
+                show_repo_link: false,
+            },
+        )
+        .unwrap();
+        assert!(!err_grad_svg.contains("<script>"));
+        assert!(err_grad_svg.contains(r##"fill="#fffefe""##));
+
+        // 3. render_error secondary_message injection payload is HTML-encoded.
+        let err_svg = render_error(
+            "Primary",
+            "</tspan><script>alert(3)</script>",
+            &ErrorRenderOptions::default(),
+        )
+        .unwrap();
+        assert!(!err_svg.contains("<script>"));
+        assert!(
+            err_svg.contains("&#60;/tspan&#62;&#60;script&#62;alert(3)&#60;/script&#62;")
+        );
+
+        // 4. Accessibility title and desc payloads are encoded at render time while stored raw.
+        let mut a11y_card = Card::new(300.0, 150.0, None, test_colors(), None, "Title", None);
+        a11y_card.set_accessibility_label(
+            "<script>alert(4)</script>",
+            "</desc><script>alert(5)</script>",
+        );
+        assert_eq!(a11y_card.a11y_title, "<script>alert(4)</script>");
+        assert_eq!(a11y_card.a11y_desc, "</desc><script>alert(5)</script>");
+        let a11y_svg = a11y_card.render("");
+        assert!(!a11y_svg.contains("<script>"));
+        assert!(
+            a11y_svg.contains("<title id=\"titleId\">&#60;script&#62;alert(4)&#60;/script&#62;</title>")
+        );
+        assert!(
+            a11y_svg.contains(
+                "<desc id=\"descId\">&#60;/desc&#62;&#60;script&#62;alert(5)&#60;/script&#62;</desc>"
+            )
+        );
+
+        // 5. create_language_node encodes lang_name and validates lang_color.
+        let lang_node = create_language_node(
+            "<script>alert(6)</script>",
+            r##"#fff"/><script>alert(7)</script>"##,
+        );
+        assert!(!lang_node.contains("<script>"));
+        assert!(lang_node.contains(r##"fill="#858585""##));
+        assert!(lang_node.contains("&#60;script&#62;alert(6)&#60;/script&#62;"));
     }
 }
