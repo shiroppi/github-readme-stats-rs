@@ -5,7 +5,7 @@
 </div>
 
 > [!NOTE]
-> This repository is an alternative, rewritten and vibecoded version of ![github-readme-stats](https://github.com/anuraghazra/github-readme-stats) in Rust. Plus, there are no public instances of this rust port, so you have to host this alternative version by yourself to use this project, reffering to [self hosted](#self-hosted).
+> This repository is an alternative, rewritten and vibecoded version of [github-readme-stats](https://github.com/anuraghazra/github-readme-stats) in Rust. Plus, there are no public instances of this Rust port, so you have to host this alternative version by yourself to use this project, referring to [Self-hosted](#self-hosted).
 
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/import/project?template=https://github.com/shiroppi/github-readme-stats-rs)
 
@@ -51,19 +51,12 @@
   - [Quick Tip (Align The Cards)](#quick-tip-align-the-cards)
     - [Stats and top languages cards](#stats-and-top-languages-cards)
     - [Pinning repositories](#pinning-repositories)
-- [Deploy on your own](#deploy-on-your-own)
-  - [GitHub Actions (Recommended)](#github-actions-recommended)
-  - [Self-hosted (Vercel/Other) (Recommended)](#self-hosted-vercelother-recommended)
-    - [First step: get your Personal Access Token (PAT)](#first-step-get-your-personal-access-token-pat)
-    - [On Vercel](#on-vercel)
-    - [:film_projector: Check Out Step By Step Video Tutorial By @codeSTACKr](#film_projector-check-out-step-by-step-video-tutorial-by-codestackr)
-    - [On other platforms](#on-other-platforms)
-    - [Available environment variables](#available-environment-variables)
-  - [Keep your fork up to date](#keep-your-fork-up-to-date)
-- [:sparkling_heart: Support the project](#sparkling_heart-support-the-project)
+- [Self-hosted](#self-hosted)
+  - [First step: get your Personal Access Token (PAT)](#first-step-get-your-personal-access-token-pat)
+  - [On Vercel](#on-vercel)
+  - [On other platforms](#on-other-platforms)
+  - [Available environment variables](#available-environment-variables)
 </details>
-
-<table><tr><td>
 
 # GitHub Stats Card
 
@@ -78,7 +71,7 @@ Change the `?username=` value to your GitHub username.
 <table><tr><td>
 ⚠️<b>Warning</b>
 
-By default, the stats card only shows statistics like stars, commits, and pull requests from public repositories. To show private statistics on the stats card, you should [deploy your own instance](#deploy-on-your-own) using your own GitHub API token.
+By default, the stats card only shows statistics like stars, commits, and pull requests from public repositories. To show private statistics on the stats card, you should [deploy your own instance](#self-hosted) using your own GitHub API token.
 
 </td></tr></table>
 
@@ -141,7 +134,7 @@ GitHub Readme Stats comes with several built-in themes (e.g. `dark`, `radical`, 
 
 <img src="https://res.cloudinary.com/anuraghazra/image/upload/v1595174536/grs-themes_l4ynja.png" alt="GitHub Readme Stats Themes" width="600px"/>
 
-You can look at a preview for [all available themes](themes/README.md) or checkout the [theme config file](themes/index.js). Please note that we paused the addition of new themes to decrease maintenance efforts; all pull requests related to new themes will be closed.
+You can look at a preview for [all available themes](https://github.com/anuraghazra/github-readme-stats/blob/master/themes/README.md) or check out the [theme config file](crates/github-readme-stats/src/assets/themes.rs). Please note that we paused the addition of new themes to decrease maintenance efforts; all pull requests related to new themes will be closed.
 
 #### Responsive Card Theme
 
@@ -167,7 +160,7 @@ We have included a `transparent` theme that has a transparent background. This t
 
 ##### Add transparent alpha channel to a themes bg_color
 
-You can use the `bg_color` parameter to make any of [the available themes](themes/README.md) transparent. This is done by setting the `bg_color` to a color with a transparent alpha channel (i.e. `bg_color=00000000`):
+You can use the `bg_color` parameter to make any of [the available themes](https://github.com/anuraghazra/github-readme-stats/blob/master/themes/README.md) transparent. This is done by setting the `bg_color` to a color with a transparent alpha channel (i.e. `bg_color=00000000`):
 
 ```md
 ![Anurag's GitHub stats](https://github-readme-stats.vercel.app/api?username=anuraghazra&show_icons=true&bg_color=00000000)
@@ -252,7 +245,7 @@ You can customize the appearance of all your cards however you wish with URL par
 | `border_color`  | Card's border color. Does not apply when `hide_border` is enabled.                                      | string (hex color)                                                | `e4e2e2`      |
 | `bg_color`      | Card's background color.                                                                                | string (hex color or a gradient in the form of _angle,start,end_) | `fffefe`      |
 | `hide_border`   | Hides the card's border.                                                                                | boolean                                                           | `false`       |
-| `theme`         | Name of the theme, choose from [all available themes](themes/README.md).                                | enum                                                              | `default`     |
+| `theme`         | Name of the theme, choose from [all available themes](https://github.com/anuraghazra/github-readme-stats/blob/master/themes/README.md).                                | enum                                                              | `default`     |
 | `cache_seconds` | Sets the cache header manually (min: 21600, max: 86400).                                                | integer                                                           | `21600`       |
 | `locale`        | Sets the language in the card, you can check full list of available locales [here](#available-locales). | enum                                                              | `en`          |
 | `border_radius` | Corner rounding on the card.                                                                            | number                                                            | `4.5`         |
@@ -260,7 +253,7 @@ You can customize the appearance of all your cards however you wish with URL par
 <table><tr><td>
 ⚠️<b>Warning</b>
 
-We use caching to decrease the load on our servers (see <https://github.com/anuraghazra/github-readme-stats/issues/1471#issuecomment-1271551425>). Our cards have the following default cache hours: stats card - 24 hours, top languages card - 144 hours (6 days), pin card - 240 hours (10 days), gist card - 48 hours (2 days), and wakatime card - 24 hours. If you want the data on your cards to be updated more often you can [deploy your own instance](#deploy-on-your-own) and set [environment variable](#available-environment-variables) `CACHE_SECONDS` to a value of your choosing.
+We use caching to decrease the load on our servers (see <https://github.com/anuraghazra/github-readme-stats/issues/1471#issuecomment-1271551425>). Our cards have the following default cache hours: stats card - 24 hours, top languages card - 144 hours (6 days), pin card - 240 hours (10 days), gist card - 48 hours (2 days), and wakatime card - 24 hours. If you want the data on your cards to be updated more often you can [deploy your own instance](#self-hosted) and set [environment variable](#available-environment-variables) `CACHE_SECONDS` to a value of your choosing.
 
 </td></tr></table>
 
@@ -339,7 +332,7 @@ Here is a list of all available locales:
 </td></tr>
 </table>
 
-If we don't support your language, please consider contributing! You can find more information about how to do it in our [contributing guidelines](CONTRIBUTING.md#translations-contribution).
+If we don't support your language, please consider contributing! Translations are defined in [i18n.rs](crates/github-readme-stats/src/assets/i18n.rs).
 
 #### Stats Card Exclusive Options
 
@@ -449,7 +442,7 @@ The top languages card shows a GitHub user's most frequently used languages.
 <table><tr><td>
 ⚠️<b>Warning</b>
 
-By default, the language card shows language results only from public repositories. To include languages used in private repositories, you should [deploy your own instance](#deploy-on-your-own) using your own GitHub API token.
+By default, the language card shows language results only from public repositories. To include languages used in private repositories, you should [deploy your own instance](#self-hosted) using your own GitHub API token.
 
 </td></tr></table>
 
@@ -832,7 +825,7 @@ By default, GitHub does not lay out the cards side by side. To do that, you can 
 
 ## Self-hosted
 
-Because the public endpoint do not exist, we recommend self-deployment your own hosted instance. Running your own instance avoids public rate limits and gives you full control over caching, tokens, and private stats.
+Because no public endpoint exists, we recommend deploying your own self-hosted instance. Running your own instance avoids public rate limits and gives you full control over caching, tokens, and private stats.
 
 ### First step: get your Personal Access Token (PAT)
 
@@ -872,7 +865,7 @@ This limits the scope to issues in your repositories and includes only public co
 
 ### On Vercel
 
-There're no public instances of this rust port. If you host it on your own Vercel server, then you do not have to worry about anything. Click on the deploy button to get started!
+There are no public instances of this Rust port. If you host it on your own Vercel server, then you do not have to worry about anything. Click on the deploy button to get started!
 
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/import/project?template=https://github.com/shiroppi/github-readme-stats-rs)
 
