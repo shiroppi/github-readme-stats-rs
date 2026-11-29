@@ -2,7 +2,8 @@
 //!
 //! Centralizes environment-backed configuration (`PAT_*`, `WHITELIST`,
 //! `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`,
-//! `NODE_ENV`) so library functions stay free of hidden global state.
+//! `ENABLE_STATUS_ENDPOINTS`, `NODE_ENV`) so library functions stay free of
+//! hidden global state.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -176,6 +177,8 @@ pub struct AppConfig {
     pub cache_seconds_override: Option<i64>,
     /// Whether `FETCH_MULTI_PAGE_STARS` is `"true"`.
     pub fetch_multi_page_stars: bool,
+    /// Whether `ENABLE_STATUS_ENDPOINTS` is `"true"` (exposes `/api/status/*`).
+    pub enable_status_endpoints: bool,
     /// Runtime environment (`NODE_ENV`).
     pub runtime_mode: RuntimeMode,
 }
@@ -203,6 +206,7 @@ impl AppConfig {
         let mut exclude_repositories = Vec::new();
         let mut cache_seconds_override = None;
         let mut fetch_multi_page_stars = false;
+        let mut enable_status_endpoints = false;
         let mut runtime_mode = RuntimeMode::Production;
 
         for (k, v) in vars {
@@ -227,6 +231,9 @@ impl AppConfig {
                 }
                 "FETCH_MULTI_PAGE_STARS" => {
                     fetch_multi_page_stars = val == "true";
+                }
+                "ENABLE_STATUS_ENDPOINTS" => {
+                    enable_status_endpoints = val == "true";
                 }
                 "NODE_ENV" => {
                     runtime_mode = match val.as_str() {
@@ -254,6 +261,7 @@ impl AppConfig {
             exclude_repositories,
             cache_seconds_override,
             fetch_multi_page_stars,
+            enable_status_endpoints,
             runtime_mode,
         }
     }
@@ -685,6 +693,7 @@ mod tests {
             ("EXCLUDE_REPO", "r1,r2"),
             ("CACHE_SECONDS", "123px"),
             ("FETCH_MULTI_PAGE_STARS", "true"),
+            ("ENABLE_STATUS_ENDPOINTS", "true"),
             ("NODE_ENV", "development"),
         ]);
 
@@ -704,7 +713,27 @@ mod tests {
         );
         assert_eq!(cfg.cache_seconds_override, Some(123));
         assert!(cfg.fetch_multi_page_stars);
+        assert!(cfg.enable_status_endpoints);
         assert_eq!(cfg.runtime_mode, RuntimeMode::Development);
         assert_eq!(cfg.animation_policy(), AnimationPolicy::IncludeKeyframes);
+    }
+
+    #[test]
+    fn enable_status_endpoints_defaults_false_and_requires_exact_true() {
+        assert!(!AppConfig::default().enable_status_endpoints);
+        assert!(
+            !AppConfig::from_env_iter(std::iter::empty::<(&str, &str)>()).enable_status_endpoints
+        );
+
+        for val in ["false", "0", "1", "TRUE", "True", "yes", ""] {
+            let cfg = AppConfig::from_env_iter([("ENABLE_STATUS_ENDPOINTS", val)]);
+            assert!(
+                !cfg.enable_status_endpoints,
+                "expected ENABLE_STATUS_ENDPOINTS={val:?} to keep status endpoints disabled"
+            );
+        }
+
+        let enabled = AppConfig::from_env_iter([("ENABLE_STATUS_ENDPOINTS", "true")]);
+        assert!(enabled.enable_status_endpoints);
     }
 }

@@ -52,9 +52,11 @@ impl AppState {
     }
 }
 
-/// Builds the complete `axum::Router` serving all card and status endpoints.
+/// Builds the `axum::Router` serving all card endpoints, and optionally the
+/// status endpoints (`/api/status/up`, `/api/status/pat-info`) when
+/// [`AppConfig::enable_status_endpoints`] is enabled.
 pub fn build_router(state: AppState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .route(
             "/",
             get(|| async { Redirect::temporary(ROOT_REDIRECT_URL) }),
@@ -68,16 +70,21 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/wakatime", get(handlers::wakatime_handler))
         .route("/api/wakatime/", get(handlers::wakatime_handler))
         .route("/api/gist", get(handlers::gist_handler))
-        .route("/api/gist/", get(handlers::gist_handler))
-        .route("/api/status/up", get(handlers::status_up_handler))
-        .route("/api/status/up/", get(handlers::status_up_handler))
-        .route(
-            "/api/status/pat-info",
-            get(handlers::status_pat_info_handler),
-        )
-        .route(
-            "/api/status/pat-info/",
-            get(handlers::status_pat_info_handler),
-        )
-        .with_state(state)
+        .route("/api/gist/", get(handlers::gist_handler));
+
+    if state.config().enable_status_endpoints {
+        router = router
+            .route("/api/status/up", get(handlers::status_up_handler))
+            .route("/api/status/up/", get(handlers::status_up_handler))
+            .route(
+                "/api/status/pat-info",
+                get(handlers::status_pat_info_handler),
+            )
+            .route(
+                "/api/status/pat-info/",
+                get(handlers::status_pat_info_handler),
+            );
+    }
+
+    router.with_state(state)
 }

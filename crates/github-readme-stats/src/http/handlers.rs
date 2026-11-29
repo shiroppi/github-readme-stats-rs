@@ -675,6 +675,25 @@ mod tests {
         build_router(AppState::new(cfg, MockHttpClient::new(responses)))
     }
 
+    fn test_app_with_status(responses: Vec<Result<HttpResponse, String>>) -> axum::Router {
+        let cfg = AppConfig {
+            pats: vec![
+                NamedPat {
+                    name: "PAT_1".to_owned(),
+                    token: ApiToken::new("tok1"),
+                },
+                NamedPat {
+                    name: "PAT_2".to_owned(),
+                    token: ApiToken::new("tok2"),
+                },
+            ],
+            enable_status_endpoints: true,
+            runtime_mode: RuntimeMode::Test,
+            ..AppConfig::default()
+        };
+        build_router(AppState::new(cfg, MockHttpClient::new(responses)))
+    }
+
     async fn get_uri(app: axum::Router, uri: &str) -> (StatusCode, HeaderMap, String) {
         let resp = app
             .oneshot(
@@ -771,17 +790,24 @@ mod tests {
         });
 
         let (status, headers, body) =
-            get_uri(test_app(vec![ok_resp.clone()]), "/api/status/up").await;
+            get_uri(test_app_with_status(vec![ok_resp.clone()]), "/api/status/up").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(headers[CONTENT_TYPE], "application/json");
         assert_eq!(headers[CACHE_CONTROL], "max-age=0, s-maxage=300");
         assert_eq!(body, "true");
 
-        let (_, _, body) =
-            get_uri(test_app(vec![ok_resp.clone()]), "/api/status/up?type=json").await;
+        let (_, _, body) = get_uri(
+            test_app_with_status(vec![ok_resp.clone()]),
+            "/api/status/up?type=json",
+        )
+        .await;
         assert_eq!(body, r#"{"up":true}"#);
 
-        let (_, _, body) = get_uri(test_app(vec![ok_resp]), "/api/status/up?type=shields").await;
+        let (_, _, body) = get_uri(
+            test_app_with_status(vec![ok_resp]),
+            "/api/status/up?type=shields",
+        )
+        .await;
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&body).unwrap(),
             serde_json::json!({
@@ -794,8 +820,11 @@ mod tests {
         );
 
         let fail_resp = Err("Network Error".to_owned());
-        let (_, headers, body) =
-            get_uri(test_app(vec![fail_resp]), "/api/status/up?type=json").await;
+        let (_, headers, body) = get_uri(
+            test_app_with_status(vec![fail_resp]),
+            "/api/status/up?type=json",
+        )
+        .await;
         assert_eq!(headers[CONTENT_TYPE], "application/json");
         assert_eq!(headers[CACHE_CONTROL], "no-store");
         assert_eq!(body, r#"{"up":false}"#);
@@ -809,14 +838,18 @@ mod tests {
             body: r#"{"data":{"rateLimit":{"remaining":4986}}}"#.to_owned(),
         });
         let (status, headers, body) =
-            get_uri(test_app(vec![ok_resp]), "/api/status/pat-info").await;
+            get_uri(test_app_with_status(vec![ok_resp]), "/api/status/pat-info").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(headers[CONTENT_TYPE], "application/json");
         assert_eq!(headers[CACHE_CONTROL], "max-age=0, s-maxage=300");
         assert!(body.contains("  \"validPATs\": [\n    \"PAT_1\",\n    \"PAT_2\"\n  ],"));
 
         let fail_resp = Err("Network Error".to_owned());
-        let (_, headers, body) = get_uri(test_app(vec![fail_resp]), "/api/status/pat-info").await;
+        let (_, headers, body) = get_uri(
+            test_app_with_status(vec![fail_resp]),
+            "/api/status/pat-info",
+        )
+        .await;
         assert_eq!(headers[CONTENT_TYPE], "application/json");
         assert_eq!(headers[CACHE_CONTROL], "no-store");
         assert_eq!(body, "Something went wrong: Network Error");
