@@ -881,10 +881,10 @@ There are no public instances of this Rust port. If you host it on your own Verc
     ![](https://files.catbox.moe/mg5p04.png)
 9.  In **Configure Project**, leave **Framework Preset** as `Other` and keep **Build Command**, **Output Directory**, and **Install Command** at their defaults (empty). Vercel automatically detects `Cargo.toml`, `api/handler.rs`, and `vercel.json` and builds the project with the official **Vercel Rust Runtime**.
 10. Create a GitHub Personal Access Token (PAT) as described in the [previous section](#first-step-get-your-personal-access-token-pat).
-11. Under **Environment Variables**, add the PAT as `PAT_1` (as shown). You can also add additional tokens (`PAT_2`, `PAT_3`, ...) or optional variables (`WHITELIST`, `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`).
+11. Under **Environment Variables**, add the PAT as `PAT_1` (as shown). You can also add additional tokens (`PAT_2`, `PAT_3`, ...) or optional variables (`WHITELIST`, `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`, `ENABLE_STATUS_ENDPOINTS`).
     ![](https://files.catbox.moe/0yclio.png)
 12. Click `Deploy`. The initial Rust release build (`api/handler.rs`) may take a few minutes to compile.
-13. Once deployed, check your assigned domain and use `/api`, `/api/pin`, `/api/top-langs`, `/api/wakatime`, `/api/gist`, `/api/status/up`, and `/api/status/pat-info` with the same query parameters as the original version!
+13. Once deployed, check your assigned domain and use `/api`, `/api/pin`, `/api/top-langs`, `/api/wakatime`, and `/api/gist` with the same query parameters as the original version! The status endpoints `/api/status/up` and `/api/status/pat-info` are disabled by default and only become available when `ENABLE_STATUS_ENDPOINTS` is set to `true`.
 
 </details>
 
@@ -914,7 +914,7 @@ Self-hosting outside Vercel is community-supported. Ensure your runtime environm
     ./target/release/github-readme-stats-server
     ```
     (Or run directly with `cargo run --release --bin github-readme-stats-server`.)
-6.  You're done 🎉 All routes (`/api`, `/api/pin`, `/api/top-langs`, `/api/wakatime`, `/api/gist`, `/api/status/up`, `/api/status/pat-info`) are now served on `http://0.0.0.0:${PORT:-9000}`.
+6.  You're done 🎉 The card routes (`/api`, `/api/pin`, `/api/top-langs`, `/api/wakatime`, `/api/gist`) are now served on `http://0.0.0.0:${PORT:-9000}`. The status routes (`/api/status/up`, `/api/status/pat-info`) are served only when `ENABLE_STATUS_ENDPOINTS` is set to `true`.
 
 </details>
 
@@ -959,6 +959,11 @@ GitHub Readme Stats (Rust) provides several environment variables that can be us
     <tr>
       <td><code>FETCH_MULTI_PAGE_STARS</code></td>
       <td>Enables paginating through all repositories for accurate star counts (especially for users with more than 100 repositories). Disabled by default to reduce latency and API point usage.</td>
+      <td><code>true</code> or <code>false</code></td>
+    </tr>
+    <tr>
+      <td><code>ENABLE_STATUS_ENDPOINTS</code></td>
+      <td>Enables the status endpoints <code>/api/status/up</code> and <code>/api/status/pat-info</code>, which report PAT health and remaining rate-limit quota without authentication. Disabled by default so a public instance does not disclose this information.</td>
       <td><code>true</code> or <code>false</code></td>
     </tr>
     <tr>
