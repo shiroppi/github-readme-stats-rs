@@ -883,7 +883,7 @@ There are no public instances of this Rust port. If you host it on your own Verc
     ![](https://files.catbox.moe/mg5p04.png)
 9.  In **Configure Project**, leave **Framework Preset** as `Other` and keep **Build Command**, **Output Directory**, and **Install Command** at their defaults (empty). Vercel automatically detects `Cargo.toml`, `api/handler.rs`, and `vercel.json` and builds the project with the official **Vercel Rust Runtime**.
 10. Create a GitHub Personal Access Token (PAT) as described in the [previous section](#first-step-get-your-personal-access-token-pat).
-11. Under **Environment Variables**, add the PAT as `PAT_1` (as shown). You can also add additional tokens (`PAT_2`, `PAT_3`, ...) or optional variables (`WHITELIST`, `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`, `ENABLE_STATUS_ENDPOINTS`).
+11. Under **Environment Variables**, add the PAT as `PAT_1` (as shown). You can also add additional tokens (`PAT_2`, `PAT_3`, ...) or optional variables (`WHITELIST`, `GIST_WHITELIST`, `EXCLUDE_REPO`, `CACHE_SECONDS`, `FETCH_MULTI_PAGE_STARS`, `ENABLE_STATUS_ENDPOINTS`, `WAKATIME_API_DOMAINS`).
     ![](https://files.catbox.moe/0yclio.png)
 12. Click `Deploy`. The initial Rust release build (`api/handler.rs`) may take a few minutes to compile.
 13. Once deployed, check your assigned domain and use `/api`, `/api/pin`, `/api/top-langs`, `/api/wakatime`, and `/api/gist` with the same query parameters as the original version! The status endpoints `/api/status/up` and `/api/status/pat-info` are disabled by default and only become available when `ENABLE_STATUS_ENDPOINTS` is set to `true`.
@@ -967,6 +967,11 @@ GitHub Readme Stats (Rust) provides several environment variables that can be us
       <td><code>ENABLE_STATUS_ENDPOINTS</code></td>
       <td>Enables the status endpoints <code>/api/status/up</code> and <code>/api/status/pat-info</code>, which report PAT health and remaining rate-limit quota without authentication. Disabled by default so a public instance does not disclose this information.</td>
       <td><code>true</code> or <code>false</code></td>
+    </tr>
+    <tr>
+      <td><code>WAKATIME_API_DOMAINS</code></td>
+      <td>A comma-separated allowlist of hosts accepted in the WakaTime card's <code>api_domain</code> query parameter. Requests naming any other host are rejected without contacting it, which prevents the card from being used to probe arbitrary servers. If unset, only <code>wakatime.com</code> is allowed. List a self-hosted WakaTime-compatible host (e.g. a Wakapi instance) here to use it.</td>
+      <td>Comma-separated hostnames (optionally with a port, e.g. <code>wakatime.com,wakapi.example.com:8443</code>)</td>
     </tr>
     <tr>
       <td><code>PORT</code> (or <code>port</code>)</td>
