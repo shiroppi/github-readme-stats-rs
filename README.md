@@ -5,9 +5,9 @@
 </div>
 
 This repository is an alternative, rewritten and vibecoded version of [github-readme-stats](https://github.com/anuraghazra/github-readme-stats) in Rust. 
-Plus, there're no public instances of this Rust port, so you have to host this alternative version by yourself to use this project, referring to [Self-hosted](#self-hosted).
+Plus, there're no public instances of this Rust port, so you have to host this alternative version by yourself to use this project, referring to [Self hosting](#self-hosted).
 
-I mainly follow the origin specification and implementation, but I bend the rules a little given there're security problems.
+I mainly follow the origin specification and implementation unless there're security problems.
 
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/import/project?template=https://github.com/shiroppi/github-readme-stats-rs)
 
